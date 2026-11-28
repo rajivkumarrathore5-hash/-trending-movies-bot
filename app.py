@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import threading
 from datetime import datetime
@@ -41,7 +42,12 @@ from update_data import fetch_and_update_all, is_key_configured
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__)
+_BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+app = Flask(
+    __name__,
+    template_folder=os.path.join(_BASE_DIR, "templates"),
+    static_folder=os.path.join(_BASE_DIR, "static"),
+)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400
 _UPDATE_LOCK = threading.Lock()
 
