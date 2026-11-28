@@ -22,10 +22,29 @@ TRIGGER_SECRET_KEY = os.getenv("TRIGGER_SECRET_KEY", "cinepulse-splasdf54248ase2
 
 
 # ==============================================================================
-# APPLICATION & DATABASE CONFIGURATION
+# APPLICATION, SEO & DEPLOYMENT CONFIGURATION
 # ==============================================================================
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE_PATH = os.path.join(BASE_DIR, "database.db")
+
+# Public canonical base URL (override via SITE_URL env var if custom domain is added)
+SITE_URL = os.getenv("SITE_URL", "https://cineplus.pythonanywhere.com").rstrip("/")
+
+# Google Search Console HTML meta verification token (the content="..." value only)
+# Example: export GOOGLE_SITE_VERIFICATION="abc123xyz..."
+GOOGLE_SITE_VERIFICATION = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
+
+# Keep background APScheduler disabled by default in WSGI (PythonAnywhere).
+# Use PythonAnywhere Scheduled Tasks or /trigger-update?key=... instead.
+# Set ENABLE_BACKGROUND_SCHEDULER=true for standalone local daemon mode.
+ENABLE_BACKGROUND_SCHEDULER = os.getenv("ENABLE_BACKGROUND_SCHEDULER", "false").lower() in ("1", "true", "yes")
+
+# Cap free YouTube movies per language to keep page payloads fast & lean
+FREE_MOVIES_PER_LANG_LIMIT = int(os.getenv("FREE_MOVIES_PER_LANG_LIMIT", "30"))
+
+# Optional Telegram channel daily Top 5 auto-broadcast (no-op unless both env vars are set)
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 
 # Scheduler interval (in hours) to fetch new trending movie data
 UPDATE_INTERVAL_HOURS = 24
@@ -144,3 +163,55 @@ OTT_PROVIDER_IDS = {
     "sonyliv": 237,
     "mx_player": "1898|515",
 }
+
+# Quick OTT platform filter pills & SEO hub landing pages (/ott/<slug>)
+OTT_HUBS = [
+    {
+        "slug": "netflix",
+        "label": "Netflix",
+        "match": ["netflix"],
+        "row_keys": ["ott_netflix"],
+        "seo_title": "Best Movies & Web Series on Netflix India Today | CinePulse",
+        "seo_desc": "Discover top trending movies, web series and 8+ IMDb rated shows streaming on Netflix India today with trailers and ratings.",
+    },
+    {
+        "slug": "prime-video",
+        "label": "Prime Video",
+        "match": ["prime", "amazon video"],
+        "row_keys": ["ott_prime"],
+        "seo_title": "Top Movies & Shows on Amazon Prime Video India | CinePulse",
+        "seo_desc": "Explore trending movies, Indian web series and new releases streaming on Amazon Prime Video India today.",
+    },
+    {
+        "slug": "jiohotstar",
+        "label": "JioHotstar",
+        "match": ["hotstar", "jiocinema"],
+        "row_keys": ["ott_hotstar"],
+        "seo_title": "Trending Movies & Web Series on JioHotstar India | CinePulse",
+        "seo_desc": "Watchlist of top trending movies, Hindi & South Indian shows streaming on JioHotstar / Disney+ Hotstar India.",
+    },
+    {
+        "slug": "zee5",
+        "label": "Zee5",
+        "match": ["zee5", "zee"],
+        "row_keys": ["ott_zee5"],
+        "seo_title": "Popular Movies & Originals on ZEE5 India | CinePulse",
+        "seo_desc": "Browse latest Bollywood, South Indian movies and original web series streaming on ZEE5 India.",
+    },
+    {
+        "slug": "mx-player",
+        "label": "MX Player",
+        "match": ["mx player"],
+        "row_keys": ["mx_player_movies", "mx_player_series"],
+        "seo_title": "Free Movies & Web Series on Amazon MX Player | CinePulse",
+        "seo_desc": "Stream popular free movies and hit Indian web series on Amazon MX Player with IMDb ratings and trailers.",
+    },
+    {
+        "slug": "free",
+        "label": "Free to Watch",
+        "match": ["free", "youtube", "mx player"],
+        "row_keys": ["free_to_watch", "mx_player_movies", "mx_player_series", "free_movies"],
+        "seo_title": "Watch Free Full Movies & Web Series Legally in India | CinePulse",
+        "seo_desc": "Curated collection of 100% legal free full movies on YouTube and ad-supported OTT titles in Hindi, English, and Korean.",
+    },
+]

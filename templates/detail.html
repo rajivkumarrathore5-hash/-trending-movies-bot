@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ seo_title }}</title>
+    <meta name="description" content="{{ seo_desc }}">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#121212">
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% if google_site_verification %}
+    <meta name="google-site-verification" content="{{ google_site_verification }}">
+    {% endif %}
+
+    <!-- Open Graph / WhatsApp / Facebook Rich Preview -->
+    <meta property="og:type" content="{{ 'video.tv_show' if media_type == 'tv' else 'video.movie' }}">
+    <meta property="og:site_name" content="CinePulse">
+    <meta property="og:title" content="{{ seo_title }}">
+    <meta property="og:description" content="{{ seo_desc }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{{ og_image }}">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ seo_title }}">
+    <meta name="twitter:description" content="{{ seo_desc }}">
+    <meta name="twitter:image" content="{{ og_image }}">
+
+    <script type="application/ld+json">{{ json_ld_str | safe }}</script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="detail-page">
+
+    <header class="navbar scrolled" id="navbar">
+        <div class="nav-inner">
+            <a class="brand" href="/" aria-label="CinePulse home">CINE<span>PULSE</span></a>
+            <nav class="nav-links" aria-label="Primary">
+                {% for slug, (label, path) in pages.items() %}
+                <a href="{{ path }}" class="nav-link {% if slug == active_page %}active{% endif %}">{{ label }}</a>
+                {% endfor %}
+            </nav>
+            <div class="nav-actions">
+                <a href="/" class="btn btn-secondary btn-sm"><i class="fa-solid fa-arrow-left"></i> Back to Browse</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="detail-hero" style="background-image: url('{{ item.backdrop_url or item.poster_url }}');">
+            <div class="detail-hero-overlay"></div>
+            <div class="detail-hero-inner">
+                <div class="detail-poster-col">
+                    <img src="{{ item.poster_url or '/static/placeholder_poster.svg' }}"
+                         alt="{{ item.title }} poster"
+                         class="detail-poster"
+                         onerror="this.onerror=null;this.src='/static/placeholder_poster.svg';">
+                </div>
+                <div class="detail-info-col">
+                    <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+                        <a href="/">Home</a>
+                        <span>/</span>
+                        <a href="{{ '/tv-shows' if media_type == 'tv' else '/movies' }}">{{ 'TV Shows' if media_type == 'tv' else 'Movies' }}</a>
+                        <span>/</span>
+                        <span>{{ item.title }}</span>
+                    </nav>
+
+                    <h1 class="detail-title">{{ item.title }}</h1>
+
+                    <div class="modal-badges detail-badges">
+                        {% if item.imdb_rating %}
+                        <span class="badge-imdb"><i class="fa-solid fa-star"></i> {{ "%.1f"|format(item.imdb_rating) }} IMDb</span>
+                        {% endif %}
+                        {% if year %}<span class="badge-year">{{ year }}</span>{% endif %}
+                        <span class="badge-lang">{{ lang_name }}</span>
+                        <span class="badge-type">{{ media_label }}</span>
+                    </div>
+
+                    {% if genres_list %}
+                    <div class="modal-genres detail-genres">
+                        {% for g in genres_list %}
+                        <span class="genre-pill">{{ g }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <p class="detail-overview">{{ item.overview or 'No overview available.' }}</p>
+
+                    <div class="detail-watch-box">
+                        <span class="provider-label">Where to Watch in India</span>
+                        {% if provider_links %}
+                        <div class="modal-provider-badges">
+                            {% for p in provider_links %}
+                            <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" class="badge-provider-large">
+                                <i class="fa-solid fa-play"></i>
+                                <span>Watch on {{ p.name }}</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.75em;opacity:0.7;"></i>
+                            </a>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="detail-no-provider">Streaming provider details for India are being updated. Check trailer or search on your OTT app.</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="detail-actions">
+                        {% if item.trailer_youtube_key %}
+                        <a href="#trailer-section" class="btn btn-primary"><i class="fa-solid fa-play"></i> Watch Trailer</a>
+                        {% endif %}
+                        <button type="button" class="btn btn-secondary" id="detail-watchlist-btn">
+                            <i class="fa-regular fa-bookmark"></i> <span>Add to My List</span>
+                        </button>
+                        <a href="{{ whatsapp_share_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp">
+                            <i class="fa-brands fa-whatsapp"></i> Share
+                        </a>
+                        <button type="button" class="btn btn-secondary" id="detail-copy-link-btn">
+                            <i class="fa-solid fa-link"></i> <span>Copy Link</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {% if item.trailer_youtube_key %}
+        <section class="detail-section" id="trailer-section">
+            <h2 class="section-title"><i class="fa-brands fa-youtube" style="color:var(--red);margin-right:8px;"></i>Official Trailer — {{ item.title }}</h2>
+            <div class="detail-trailer-wrap">
+                <iframe src="https://www.youtube-nocookie.com/embed/{{ item.trailer_youtube_key }}?rel=0&modestbranding=1"
+                        title="{{ item.title }} Official Trailer"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen
+                        loading="lazy"></iframe>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if similar %}
+        <section class="detail-section">
+            <h2 class="section-title">Similar {{ 'Shows & Web Series' if media_type == 'tv' else 'Movies' }} You May Like</h2>
+            <div class="card-row detail-similar-row">
+                {% for s in similar %}
+                <a href="{{ s.detail_url }}" class="movie-card">
+                    <div class="card-poster-wrap">
+                        <img class="card-poster"
+                             src="{{ s.poster_url or '/static/placeholder_poster.svg' }}"
+                             alt="{{ s.title }} poster"
+                             width="200" height="300" loading="lazy"
+                             onerror="this.onerror=null;this.src='/static/placeholder_poster.svg';">
+                        {% if s.imdb_rating %}
+                        <span class="badge-imdb card-rating"><i class="fa-solid fa-star"></i> {{ "%.1f"|format(s.imdb_rating) }}</span>
+                        {% endif %}
+                    </div>
+                    <h3 class="card-title" title="{{ s.title }}">{{ s.title }}</h3>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-left">
+                <a class="brand" href="/">CINE<span>PULSE</span></a>
+                <p class="footer-subtext">Designed &amp; Developed by <strong>Rajiv Kumar</strong></p>
+            </div>
+            <div class="footer-right">
+                <p class="footer-copy">&copy; CinePulse. Powered by TMDb, OMDb &amp; YouTube API.</p>
+            </div>
+        </div>
+    </footer>
+
+    <div class="toast-msg" id="toast-msg" role="status" aria-live="polite"></div>
+
+    <script id="detail-item-data" type="application/json">{{ item_json | safe }}</script>
+    <script>
+    (function () {
+        const STORAGE_KEY = "cinepulse_watchlist_v1";
+        const item = JSON.parse(document.getElementById("detail-item-data").textContent);
+        const key = `${item.media_type}-${item.tmdb_id}`;
+        const wlBtn = document.getElementById("detail-watchlist-btn");
+        const copyBtn = document.getElementById("detail-copy-link-btn");
+        const toastEl = document.getElementById("toast-msg");
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add("show");
+            clearTimeout(window._cpToastTimer);
+            window._cpToastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+        }
+
+        function getList() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+        }
+        function saveList(arr) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch {}
+        }
+        function syncWlBtn() {
+            const exists = getList().some(x => `${x.media_type}-${x.tmdb_id}` === key);
+            wlBtn.classList.toggle("active-wl", exists);
+            wlBtn.innerHTML = exists
+                ? '<i class="fa-solid fa-bookmark"></i> <span>In My List</span>'
+                : '<i class="fa-regular fa-bookmark"></i> <span>Add to My List</span>';
+        }
+        wlBtn.addEventListener("click", () => {
+            let list = getList();
+            const idx = list.findIndex(x => `${x.media_type}-${x.tmdb_id}` === key);
+            if (idx >= 0) {
+                list.splice(idx, 1);
+                showToast(`Removed "${item.title}" from My List`);
+            } else {
+                list.unshift(item);
+                showToast(`Saved "${item.title}" to My List`);
+            }
+            saveList(list);
+            syncWlBtn();
+        });
+        syncWlBtn();
+
+        copyBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+                showToast("Link copied to clipboard!");
+            } catch {
+                showToast(window.location.href);
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

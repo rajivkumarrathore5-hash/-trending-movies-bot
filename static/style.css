@@ -118,7 +118,7 @@ img { display: block; max-width: 100%; }
         linear-gradient(0deg, var(--bg) 0%, rgba(18,18,18,0) 32%);
 }
 .hero-content {
-    position: relative; z-index: 2; max-width: 560px;
+    position: relative; z-index: 2; max-width: 650px;
     padding: 0 var(--pad-x) 40px; transition: opacity .25s, transform .25s;
 }
 .hero-content.fading { opacity: 0; transform: translateY(8px); }
@@ -133,7 +133,9 @@ img { display: block; max-width: 100%; }
     margin: 0 0 22px; color: #d6d6d6; font-size: .98rem;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.hero-actions { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+.hero-actions .btn { padding: 10px 18px; white-space: nowrap; }
+.hero-actions .btn-ghost { padding: 10px 14px; }
 .hero-indicators { position: absolute; z-index: 3; right: var(--pad-x); bottom: 56px; display: flex; gap: 8px; }
 .hero-dot { width: 26px; height: 4px; border: 0; padding: 0; border-radius: 4px; background: rgba(255,255,255,.35); transition: background .3s, width .3s; }
 .hero-dot.active { background: var(--red); width: 40px; }
@@ -643,6 +645,8 @@ img { display: block; max-width: 100%; }
     }
     .hero-content { padding-bottom: 46px; }
     .hero-overview { -webkit-line-clamp: 2; font-size: .9rem; }
+    .hero-actions { flex-wrap: wrap; gap: 8px; }
+    .hero-actions .btn { padding: 9px 14px; font-size: .86rem; }
     .btn { padding: 9px 16px; font-size: .88rem; }
     .hero-indicators { right: 50%; transform: translateX(50%); bottom: 18px; }
     .main-container { margin-top: -10px; }
@@ -670,4 +674,220 @@ img { display: block; max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ==========================================================================
+   V2 UPGRADES: Clean More Apps Dropdown, 5-Slide Hero Arrows, OTT Pills,
+   Watchlist, Surprise Me, WhatsApp Share, SEO Directory & Detail Page
+   ========================================================================== */
+.nav-dropdown { position: relative; display: inline-flex; align-items: center; }
+.nav-dropdown-trigger {
+    background: none; border: 0; border-bottom: 2px solid transparent;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.nav-dropdown-trigger i { font-size: .72rem; transition: transform .2s; }
+.nav-dropdown.open .nav-dropdown-trigger { color: #fff; }
+.nav-dropdown.open .nav-dropdown-trigger i { transform: rotate(180deg); }
+.nav-dropdown-menu {
+    position: absolute; top: calc(100% + 12px); left: 0; min-width: 265px;
+    background: rgba(24, 24, 28, 0.98); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    padding: 8px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+    opacity: 0; visibility: hidden; transform: translateY(6px);
+    transition: opacity .18s ease, transform .18s ease, visibility .18s;
+    z-index: 150;
+}
+.nav-dropdown.open .nav-dropdown-menu { opacity: 1; visibility: visible; transform: translateY(0); }
+.nav-dropdown-item {
+    width: 100%; background: transparent; border: 0; border-radius: 8px;
+    padding: 9px 10px; display: flex; align-items: center; gap: 11px;
+    text-align: left; color: #fff; transition: background .16s;
+}
+.nav-dropdown-item:hover { background: rgba(255, 255, 255, 0.08); }
+.nav-dropdown-item strong { display: block; font-size: .86rem; font-weight: 600; color: #fff; }
+.nav-dropdown-item small { display: block; font-size: .74rem; color: var(--text-muted); margin-top: 1px; }
+.dropdown-icon {
+    width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center;
+    font-size: .92rem; flex-shrink: 0;
+}
+.crimson-icon { background: rgba(220, 20, 60, 0.15); color: var(--red); }
+.nav-dropdown-divider { height: 1px; background: var(--border); margin: 6px 4px; }
+
+/* Watchlist Navbar Button */
+.watchlist-nav-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255, 255, 255, 0.07); border: 1px solid var(--border);
+    color: #fff; font-size: .82rem; font-weight: 600;
+    padding: 7px 13px; border-radius: 99px; transition: all .2s; white-space: nowrap;
+}
+.watchlist-nav-btn i { color: var(--gold); }
+.watchlist-nav-btn:hover, .watchlist-nav-btn.active {
+    background: rgba(220, 20, 60, 0.18); border-color: var(--red);
+}
+.wl-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14); color: #fff; font-size: .72rem; font-weight: 700;
+}
+.watchlist-nav-btn.has-items .wl-count { background: var(--red); }
+
+/* 5-Slide Hero Navigation Arrows & Action Buttons */
+.hero-nav-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(18, 18, 18, 0.55); backdrop-filter: blur(8px);
+    color: #fff; font-size: 1rem; display: grid; place-items: center;
+    opacity: 0; transition: opacity .25s, background .2s, transform .15s;
+}
+.hero-spotlight:hover .hero-nav-arrow, .hero-nav-arrow:focus-visible { opacity: 1; }
+.hero-nav-arrow:hover { background: var(--red); border-color: var(--red); transform: translateY(-50%) scale(1.08); }
+.hero-nav-prev { left: 16px; }
+.hero-nav-next { right: 16px; }
+
+.btn-ghost {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 10px 14px;
+}
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.2); }
+.btn-sm { padding: 7px 14px; font-size: .84rem; }
+.btn.active-wl { background: rgba(245, 197, 24, 0.2); border: 1px solid rgba(245, 197, 24, 0.55); color: var(--gold); }
+
+/* Quick OTT Platform Filter Pills */
+.ott-pills-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+    padding: 0 var(--pad-x) 14px;
+}
+.ott-pills-bar::-webkit-scrollbar { display: none; }
+.ott-pill {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(28, 28, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #d4d4d8; font-size: .82rem; font-weight: 600;
+    padding: 7px 15px; border-radius: 99px; transition: all .2s;
+}
+.ott-pill:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); transform: translateY(-1px); }
+.ott-pill.active { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 4px 14px rgba(220, 20, 60, 0.35); }
+.ott-pill-gold i { color: var(--gold); }
+.ott-pill-gold.active { background: var(--gold); border-color: var(--gold); color: #121212; }
+.ott-pill-gold.active i { color: #121212; }
+
+/* Surprise Me Picker Button */
+.btn-surprise {
+    background: linear-gradient(135deg, #dc143c 0%, #e67e22 100%);
+    color: #fff; padding: 8px 16px; font-size: .86rem;
+    box-shadow: 0 4px 16px rgba(220, 20, 60, 0.28);
+}
+.btn-surprise:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+/* WhatsApp Share Button */
+.btn-whatsapp {
+    background: rgba(37, 211, 102, 0.16); border: 1px solid rgba(37, 211, 102, 0.45);
+    color: #4ade80;
+}
+.btn-whatsapp:hover { background: #22c55e; border-color: #22c55e; color: #052e16; }
+
+/* Card Watchlist Bookmark Button */
+.card-wl-btn {
+    position: absolute; top: 8px; right: 8px; z-index: 4;
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(18, 18, 18, 0.75); backdrop-filter: blur(4px);
+    color: #fff; font-size: .8rem; display: grid; place-items: center;
+    opacity: 0.85; transition: all .2s;
+}
+.card-wl-btn:hover { background: var(--red); border-color: var(--red); transform: scale(1.1); opacity: 1; }
+.card-wl-btn.saved { background: var(--gold); border-color: var(--gold); color: #121212; opacity: 1; }
+.watchlist-clear-btn {
+    background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
+    color: var(--text-muted); font-size: .78rem; font-weight: 600;
+    padding: 5px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;
+}
+.watchlist-clear-btn:hover { color: #fff; border-color: var(--red); background: rgba(220, 20, 60, 0.2); }
+
+/* Modal Action Bar Wrap */
+.modal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Visible Crawlable SEO Directory */
+.seo-directory {
+    margin: 34px var(--pad-x) 10px; padding: 24px;
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border);
+    border-radius: 14px; display: flex; flex-direction: column; gap: 20px;
+}
+.seo-dir-heading { font-size: .95rem; font-weight: 700; color: #e4e4e7; margin-bottom: 10px; }
+.seo-dir-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.seo-dir-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .78rem; color: #c8c8ce; background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 99px;
+    padding: 5px 12px; transition: all .18s;
+}
+.seo-dir-chip span { color: var(--gold); font-weight: 700; }
+.seo-dir-chip:hover { background: rgba(220, 20, 60, 0.2); border-color: var(--red); color: #fff; }
+.seo-dir-chip.ott-chip { border-color: rgba(220, 20, 60, 0.28); color: #f3f3f5; }
+
+/* Dedicated Movie / TV Detail Page (/movie/<id>-<slug>) */
+.detail-hero {
+    position: relative; background-size: cover; background-position: center 20%;
+    padding: 48px var(--pad-x) 42px; overflow: hidden;
+}
+.detail-hero-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(18, 18, 18, 0.78) 0%, rgba(18, 18, 18, 0.92) 65%, var(--bg) 100%);
+    backdrop-filter: blur(4px);
+}
+.detail-hero-inner {
+    position: relative; z-index: 2; max-width: 1180px; margin: 0 auto;
+    display: grid; grid-template-columns: 260px 1fr; gap: 36px; align-items: start;
+}
+.detail-poster {
+    width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.detail-breadcrumb {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: .8rem; color: var(--text-muted); margin-bottom: 12px;
+}
+.detail-breadcrumb a:hover { color: #fff; }
+.detail-title { font-size: clamp(1.8rem, 3.8vw, 2.9rem); font-weight: 800; margin-bottom: 14px; }
+.detail-badges { margin-bottom: 14px; }
+.detail-genres { margin-bottom: 16px; }
+.detail-overview { color: #d8d8dc; font-size: .98rem; line-height: 1.65; margin: 0 0 22px; max-width: 720px; }
+.detail-watch-box {
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; max-width: 720px;
+}
+.detail-no-provider { margin: 4px 0 0; font-size: .85rem; color: var(--text-muted); }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.detail-section { max-width: 1180px; margin: 28px auto 0; padding: 0 var(--pad-x); }
+.detail-section .section-title { margin-bottom: 14px; }
+.detail-trailer-wrap {
+    position: relative; width: 100%; max-width: 860px; aspect-ratio: 16 / 9;
+    border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #000;
+}
+.detail-trailer-wrap iframe { width: 100%; height: 100%; border: 0; }
+.detail-similar-row { padding-left: 0; padding-right: 0; }
+
+/* Toast Notification */
+.toast-msg {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px);
+    z-index: 300; background: #1e1e22; color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 10px 20px; border-radius: 99px; font-size: .86rem; font-weight: 600;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65); opacity: 0; visibility: hidden;
+    transition: opacity .22s, transform .22s, visibility .22s; pointer-events: none;
+}
+.toast-msg.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 768px) {
+    .hero-nav-arrow { width: 34px; height: 34px; opacity: 0.78; font-size: .85rem; }
+    .hero-nav-prev { left: 8px; }
+    .hero-nav-next { right: 8px; }
+    .wl-label { display: none; }
+    .nav-dropdown { display: block; width: 100%; }
+    .nav-dropdown-trigger { width: 100%; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .nav-dropdown-menu { position: static; opacity: 1; visibility: visible; transform: none; display: none; margin: 8px 0; box-shadow: none; }
+    .nav-dropdown.open .nav-dropdown-menu { display: block; }
+    .detail-hero-inner { grid-template-columns: 1fr; gap: 22px; }
+    .detail-poster { max-width: 210px; margin: 0 auto; }
+    .seo-directory { padding: 16px; }
 }

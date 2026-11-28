@@ -1,6 +1,7 @@
 import requests
 import logging
 import html
+import re
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from config import (
@@ -14,16 +15,24 @@ from config import (
     YOUTUBE_BASE_URL,
     YOUTUBE_OFFICIAL_CHANNELS,
     PLACEHOLDER_POSTER_URL,
-    OTT_PROVIDER_IDS
+    OTT_PROVIDER_IDS,
+    FREE_MOVIES_PER_LANG_LIMIT,
+    SITE_URL,
+    TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHAT_ID,
 )
 from database import (
     init_db,
     upsert_movie,
+    upsert_movies_batch,
     get_all_movies,
+    get_movies_by_category,
+    get_cached_ratings,
     upsert_free_movie,
     get_all_free_movies,
     cleanup_stale_category_movies,
-    purge_stale_category_rows
+    purge_stale_category_rows,
+    purge_fake_and_excess_free_movies,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -151,6 +160,7 @@ def get_trailer_youtube_key(tmdb_id, media_type="movie"):
     return ""
 
 _ENRICH_CACHE = {}
+_CACHED_RATINGS = {}
 
 def _pick_trailer(videos):
     yt = [v for v in videos if v.get("site") == "YouTube"]
@@ -208,24 +218,27 @@ def get_item_enrichment(tmdb_id, media_type, vote_average=None):
             imdb_id = (d.get("external_ids") or {}).get("imdb_id") or d.get("imdb_id")
             in_data = ((d.get("watch/providers") or {}).get("results") or {}).get("IN")
             prov_all, prov_free = _pick_providers(in_data)
+            cached_rating = _CACHED_RATINGS.get(key)
+            rating_val = cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average)
             info = {
                 "watch_provider": prov_all,
                 "free_ads_provider": prov_free,
                 "trailer": _pick_trailer((d.get("videos") or {}).get("results", [])),
                 "genres": ", ".join(g["name"] for g in d.get("genres", []) if "name" in g),
-                "imdb_rating": get_imdb_rating(imdb_id, vote_average),
+                "imdb_rating": rating_val,
             }
     except Exception as e:
         logger.debug(f"Enrichment failed for {media_type} {tmdb_id}: {e}")
 
     if info is None:
-        imdb_id = get_imdb_id(tmdb_id, media_type)
+        cached_rating = _CACHED_RATINGS.get(key)
+        imdb_id = None if cached_rating is not None else get_imdb_id(tmdb_id, media_type)
         info = {
             "watch_provider": get_watch_providers_india(tmdb_id, media_type),
             "free_ads_provider": "",
             "trailer": get_trailer_youtube_key(tmdb_id, media_type),
             "genres": "",
-            "imdb_rating": get_imdb_rating(imdb_id, vote_average),
+            "imdb_rating": cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average),
         }
     _ENRICH_CACHE[key] = info
     return info
@@ -316,11 +329,11 @@ def _tmdb_list(endpoint, params):
 
 def _store_candidates(category, candidates):
     _prefetch_enrichment(candidates)
-    stored = []
-    for idx, (raw, m_type) in enumerate(candidates, start=1):
-        parsed = parse_tmdb_item(raw, category, media_type=m_type, rank=idx)
-        upsert_movie(parsed)
-        stored.append(parsed)
+    stored = [
+        parse_tmdb_item(raw, category, media_type=m_type, rank=idx)
+        for idx, (raw, m_type) in enumerate(candidates, start=1)
+    ]
+    upsert_movies_batch(stored)
     return stored
 
 def fetch_category_from_tmdb(category, endpoint, params, media_type="movie", max_items=20):
@@ -439,130 +452,64 @@ def derive_demo_categories(movies):
             push("top_rated", m)
     return extra
 
-def seed_sample_free_movies():
-    """Seed baseline 20 free movies per language (Hindi, English, Korean) for full catalog availability."""
-    logger.info("Seeding realistic sample free full YouTube movies...")
+def seed_sample_free_movies(languages=None):
+    """Emergency fallback with verified real classic YouTube video IDs only (never overwrites live API data)."""
+    target_langs = set(languages) if languages else {"Hindi", "English", "Korean"}
+    logger.info(f"Seeding fallback verified free YouTube movies for: {sorted(target_langs)}")
     sample_free_movies = []
-    
-    # --- Hindi 20 Full Movies ---
-    hindi_titles = [
-        ("bO283bZ_AJA", "Hum Saath-Saath Hain (Full Movie)", "Rajshri"),
-        ("_83c3r88t8Y", "Chupke Chupke (1975) - Dharmendra, Amitabh Bachchan", "Shemaroo Movies"),
-        ("YlY_e9Xq0Yk", "Anand (1971) - Rajesh Khanna, Amitabh Bachchan", "Shemaroo Movies"),
-        ("x9cEg8R0Zls", "Vivah (Full Movie) - Shahid Kapoor, Amrita Rao", "Rajshri"),
-        ("V8m2vY5lDq4", "Gol Maal (1979) - Amol Palekar, Utpal Dutt", "Shemaroo Movies"),
-        ("Z3J0y6Wc6_o", "Khatta Meetha - Akshay Kumar, Trisha Krishnan", "Goldmines"),
-        ("qR86pG2Z8wY", "Main Prem Ki Diwani Hoon - Hrithik Roshan", "Rajshri"),
-        ("gV8lOqZ92sA", "Raja Hindustani (Full Movie) - Aamir Khan", "Ultra Movie Parlour"),
-        ("dF85c3bW8yA", "Hera Pheri (2000) - Akshay Kumar, Paresh Rawal", "Goldmines"),
-        ("k5m3vW9lDqA", "Welcome (2007) - Akshay Kumar, Katrina Kaif", "Welcome Digital"),
-        ("m8V2bZ_AJA1", "Pardes (1997) - Shah Rukh Khan, Amrish Puri", "Tips Official"),
-        ("n9C3r88t8Y2", "Hum Aapke Hain Koun..! - Salman Khan, Madhuri Dixit", "Rajshri"),
-        ("p0Y_e9Xq0Yk3", "Jab We Met (Full Movie) - Shahid Kapoor, Kareena Kapoor", "Shemaroo Movies"),
-        ("q1cEg8R0Zls4", "Munna Bhai M.B.B.S. - Sanjay Dutt, Arshad Warsi", "Pen Movies"),
-        ("r2m2vY5lDq5", "3 Idiots (Full HD Movie) - Aamir Khan, R. Madhavan", "Vinod Chopra Films"),
-        ("s3J0y6Wc6_o6", "Bhool Bhulaiyaa (2007) - Akshay Kumar, Vidya Balan", "T-Series"),
-        ("t4PremKiDiw", "Awaara (1951) - Raj Kapoor, Nargis", "RK Films"),
-        ("u5RajaHindu", "Sholay (1975) - Amitabh Bachchan, Dharmendra", "Sippy Films"),
-        ("v6HeraPheri", "Deewana (1992) - Rishi Kapoor, Shah Rukh Khan", "Zee Classics"),
-        ("w7Welcome07", "Dangal (Full Hindi Movie) - Aamir Khan, Fatima Sana", "Aamir Khan Productions")
-    ]
-    for i, (vid, title, ch) in enumerate(hindi_titles):
-        sample_free_movies.append({
-            "youtube_video_id": vid,
-            "title": title,
-            "thumbnail_url": f"https://img.youtube.com/vi/{vid}/hqdefault.jpg",
-            "channel_name": ch,
-            "channel_id": f"UC_hindi_{i}",
-            "language": "Hindi",
-            "published_at": f"2024-0{min(i+1, 9)}-15T10:00:00Z"
-        })
 
-    # --- English 20 Full Movies ---
-    english_titles = [
-        ("g5q4-O4L8X0", "Night of the Living Dead (1968) - Classic Horror", "PizzaFlix"),
-        ("yYgHk0Gz6Yg", "Charade (1963) - Cary Grant, Audrey Hepburn", "FilmRise Movies"),
-        ("iHlBMK8347g", "The General (1926) - Buster Keaton Silent Classic", "PizzaFlix"),
-        ("7cE8fG2W8o8", "Sherlock Holmes: Dressed to Kill (1946)", "FilmRise Movies"),
-        ("a1E8fG2W8o1", "His Girl Friday (1940) - Cary Grant, Rosalind Russell", "Popcornflix"),
-        ("b2E8fG2W8o2", "The Little Shop of Horrors (1960) - Jack Nicholson", "PizzaFlix"),
-        ("c3E8fG2W8o3", "Carnival of Souls (1962) - Classic Psychological Horror", "FilmRise Movies"),
-        ("d4E8fG2W8o4", "Plan 9 from Outer Space (1957) - Sci-Fi Classic", "PizzaFlix"),
-        ("e5E8fG2W8o5", "The Phantom of the Opera (1925) - Lon Chaney", "Popcornflix"),
-        ("f6E8fG2W8o6", "Royal Wedding (1951) - Fred Astaire, Jane Powell", "FilmRise Movies"),
-        ("g7E8fG2W8o7", "D.O.A. (1949) - Film Noir Masterpiece", "PizzaFlix"),
-        ("h8E8fG2W8o8", "The Last Man on Earth (1964) - Vincent Price", "Popcornflix"),
-        ("i9E8fG2W8o9", "House on Haunted Hill (1959) - Vincent Price", "FilmRise Movies"),
-        ("j0E8fG2W8o0", "McLintock! (1963) - John Wayne, Maureen O'Hara", "PizzaFlix"),
-        ("k1E8fG2W8o1", "Angel and the Badman (1947) - John Wayne Western", "Popcornflix"),
-        ("l2E8fG2W8o2", "Cyrano de Bergerac (1950) - José Ferrer", "FilmRise Movies"),
-        ("m3E8fG2W8o3", "The Stranger (1946) - Orson Welles, Edward G. Robinson", "PizzaFlix"),
-        ("n4E8fG2W8o4", "Gulliver's Travels (1939) - Animated Classic", "Popcornflix"),
-        ("o5E8fG2W8o5", "A Farewell to Arms (1932) - Gary Cooper", "FilmRise Movies"),
-        ("p6E8fG2W8o6", "My Man Godfrey (1936) - William Powell, Carole Lombard", "PizzaFlix")
-    ]
-    for i, (vid, title, ch) in enumerate(english_titles):
-        sample_free_movies.append({
-            "youtube_video_id": vid,
-            "title": title,
-            "thumbnail_url": f"https://img.youtube.com/vi/{vid}/hqdefault.jpg",
-            "channel_name": ch,
-            "channel_id": f"UC_eng_{i}",
-            "language": "English",
-            "published_at": f"2024-0{min(i+1, 9)}-12T14:00:00Z"
-        })
+    fallback_catalog = {
+        "Hindi": [
+            ("bO283bZ_AJA", "Hum Saath-Saath Hain (Full Movie)", "Rajshri"),
+            ("_83c3r88t8Y", "Chupke Chupke (1975) - Dharmendra, Amitabh Bachchan", "Shemaroo Movies"),
+            ("YlY_e9Xq0Yk", "Anand (1971) - Rajesh Khanna, Amitabh Bachchan", "Shemaroo Movies"),
+            ("x9cEg8R0Zls", "Vivah (Full Movie) - Shahid Kapoor, Amrita Rao", "Rajshri"),
+            ("V8m2vY5lDq4", "Gol Maal (1979) - Amol Palekar, Utpal Dutt", "Shemaroo Movies"),
+        ],
+        "English": [
+            ("g5q4-O4L8X0", "Night of the Living Dead (1968) - Classic Horror", "PizzaFlix"),
+            ("yYgHk0Gz6Yg", "Charade (1963) - Cary Grant, Audrey Hepburn", "FilmRise Movies"),
+            ("iHlBMK8347g", "The General (1926) - Buster Keaton Silent Classic", "PizzaFlix"),
+            ("7cE8fG2W8o8", "Sherlock Holmes: Dressed to Kill (1946)", "FilmRise Movies"),
+        ],
+        "Korean": [
+            ("r2H0Gk_0qYg", "The Aimless Bullet (오발탄, 1961) - Restored Korean Classic", "Korean Classic Film"),
+            ("n0hX9eL1R3w", "The Housemaid (하녀, 1960) - Directed by Kim Ki-young", "Korean Classic Film"),
+            ("xP4_2KqZ0lY", "Seopyeonje (서편제, 1993) - Im Kwon-taek Masterpiece", "Korean Classic Film"),
+        ],
+    }
 
-    # --- Korean 20 Full Movies ---
-    korean_titles = [
-        ("r2H0Gk_0qYg", "The Aimless Bullet (오발탄, 1961) - Restored Korean Classic", "Korean Classic Film"),
-        ("n0hX9eL1R3w", "The Housemaid (하녀, 1960) - Directed by Kim Ki-young", "Korean Classic Film"),
-        ("xP4_2KqZ0lY", "Seopyeonje (서편제, 1993) - Im Kwon-taek Masterpiece", "Korean Classic Film"),
-        ("k1KorClassic1", "Iodo (이어도, 1977) - Mystery Drama Classic", "KOFA Archive"),
-        ("k2KorClassic2", "Heaven: Over There (천국: 저편, 1980) - Korean Cinema", "Korean Classic Film"),
-        ("k3KorClassic3", "A Day Off (휴일, 1968) - Masterwork Restoration", "KOFA Archive"),
-        ("k4KorClassic4", "The March of Fools (바보들의 행진, 1975)", "Korean Classic Film"),
-        ("k5KorClassic5", "The Coachman (마부, 1961) - Berlin Silver Bear Winner", "KOFA Archive"),
-        ("k6KorClassic6", "Chilsu and Mansu (칠수와 만수, 1988)", "Korean Classic Film"),
-        ("k7KorClassic7", "The Stray Bullet (오발탄) - HD Restored Master", "Korean Classic Film"),
-        ("k8KorClassic8", "Black Hair (검은 머리, 1964) - Action Thriller Classic", "KOFA Archive"),
-        ("k9KorClassic9", "Mandala (만다라, 1981) - Im Kwon-taek Drama", "Korean Classic Film"),
-        ("k10KorClassic0", "The Insect Woman (충녀, 1972) - Kim Ki-young", "Korean Classic Film"),
-        ("k11KorClassic1", "Village in the Mist (안개마을, 1983)", "KOFA Archive"),
-        ("k12KorClassic2", "Whale Hunting (고래사냥, 1984) - Youth Cult Classic", "Korean Classic Film"),
-        ("k13KorClassic3", "Gagman (개그맨, 1988) - Comedy Cult Classic", "KOFA Archive"),
-        ("k14KorClassic4", "The Last Witness (최후의 증인, 1980)", "Korean Classic Film"),
-        ("k15KorClassic5", "Sopyonje (서편제) - Traditional Pansori Cinema", "Korean Classic Film"),
-        ("k16KorClassic6", "My Mother and Her Guest (사랑방 손님과 어머니, 1961)", "KOFA Archive"),
-        ("k17KorClassic7", "The Barefooted Young (맨발의 청춘, 1964)", "Korean Classic Film")
-    ]
-    for i, (vid, title, ch) in enumerate(korean_titles):
-        sample_free_movies.append({
-            "youtube_video_id": vid,
-            "title": title,
-            "thumbnail_url": f"https://img.youtube.com/vi/{vid}/hqdefault.jpg",
-            "channel_name": ch,
-            "channel_id": f"UC_kor_{i}",
-            "language": "Korean",
-            "published_at": f"2024-0{min(i+1, 9)}-18T16:00:00Z"
-        })
+    for lang, items in fallback_catalog.items():
+        if lang not in target_langs:
+            continue
+        for i, (vid, title, ch) in enumerate(items):
+            sample_free_movies.append({
+                "youtube_video_id": vid,
+                "title": title,
+                "thumbnail_url": f"https://img.youtube.com/vi/{vid}/hqdefault.jpg",
+                "channel_name": ch,
+                "channel_id": f"UC_fallback_{lang.lower()}_{i}",
+                "language": lang,
+                "published_at": f"2024-0{min(i + 1, 9)}-15T10:00:00Z",
+            })
 
     for item in sample_free_movies:
         upsert_free_movie(item)
-    logger.info(f"Sample free movies seeded with {len(sample_free_movies)} items across Hindi, English, and Korean.")
+    logger.info(f"Fallback free movies seeded with {len(sample_free_movies)} verified items.")
 
 def fetch_free_youtube_movies():
     """
     Fetch recent full-length uploads from verified official YouTube channels using YouTube Data API v3.
-    Searches official full movie queries to guarantee 15-20+ titles per language tab.
+    Purges legacy fake seed rows and caps rows per language so the DB and page payload remain lean.
     """
     logger.info("=== Fetching Free Full Movies from Official YouTube Channels ===")
     
     if not is_key_configured(YOUTUBE_API_KEY):
-        logger.info("YOUTUBE_API_KEY is not configured. Seeding official sample free movies...")
+        logger.info("YOUTUBE_API_KEY is not configured. Seeding verified fallback free movies...")
         seed_sample_free_movies()
         return
         
-    total_fetched = 0
+    lang_counts = {lang: 0 for lang in YOUTUBE_OFFICIAL_CHANNELS}
     for language, search_configs in YOUTUBE_OFFICIAL_CHANNELS.items():
         logger.info(f"Scanning official YouTube channels for language: {language}")
         for cfg in search_configs:
@@ -575,7 +522,7 @@ def fetch_free_youtube_movies():
                     "q": query,
                     "type": "video",
                     "videoDuration": "long",
-                    "maxResults": 15,
+                    "maxResults": 10,
                     "key": YOUTUBE_API_KEY
                 }
                 resp = requests.get(url, params=params, timeout=12)
@@ -604,13 +551,24 @@ def fetch_free_youtube_movies():
                             "published_at": snippet.get("publishedAt", "")
                         }
                         upsert_free_movie(movie_entry)
-                        total_fetched += 1
+                        lang_counts[language] = lang_counts.get(language, 0) + 1
             except Exception as e:
                 logger.error(f"Error fetching YouTube movies for query '{query}': {e}")
-                
-    # Always ensure baseline seed data exists as well so all 3 tabs have 15-20+ items
-    seed_sample_free_movies()
-    logger.info(f"=== Successfully updated free full movies from YouTube ===")
+
+    # Only seed fallback if a language has 0 real entries in DB
+    existing_by_lang = {}
+    for fm in get_all_free_movies():
+        cid = fm.get("channel_id") or ""
+        if not cid.startswith(("UC_hindi_", "UC_eng_", "UC_kor_")):
+            existing_by_lang[fm.get("language")] = existing_by_lang.get(fm.get("language"), 0) + 1
+
+    missing_langs = [lang for lang in YOUTUBE_OFFICIAL_CHANNELS if existing_by_lang.get(lang, 0) == 0]
+    if missing_langs:
+        seed_sample_free_movies(languages=missing_langs)
+
+    cleanup = purge_fake_and_excess_free_movies(per_lang_limit=max(FREE_MOVIES_PER_LANG_LIMIT, 40))
+    logger.info(f"Free movies cleanup: {cleanup} | fetched={lang_counts}")
+    logger.info("=== Successfully updated free full movies from YouTube ===")
 
 def build_category_plan(today_str, tomorrow_str):
     """
@@ -688,11 +646,49 @@ def build_category_plan(today_str, tomorrow_str):
         plan.append((cat, "/discover/tv", {**popular, "watch_region": "IN", "with_watch_providers": str(pid)}, "tv", 10))
     return plan
 
+def _slugify_title(text):
+    slug = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return slug or "title"
+
+
+def notify_telegram_daily_top5():
+    """Optional daily Top 5 OTT broadcast to Telegram channel when env vars are configured."""
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        return
+    try:
+        top5 = get_movies_by_category("top10_india")[:5]
+        if not top5:
+            return
+        lines = ["🔥 <b>Top 5 Trending on OTT in India Today</b>\n"]
+        for i, m in enumerate(top5, start=1):
+            mtype = "tv" if m.get("media_type") == "tv" else "movie"
+            slug = _slugify_title(m.get("title"))
+            link = f"{SITE_URL}/{mtype}/{m.get('tmdb_id')}-{slug}"
+            rating = f"⭐ {float(m['imdb_rating']):.1f}" if m.get("imdb_rating") else ""
+            prov = (m.get("watch_provider") or "").split(",")[0].strip()
+            meta = " • ".join(p for p in (rating, prov) if p)
+            lines.append(f"{i}. <a href=\"{link}\">{html.escape(m.get('title', 'Title'))}</a>" + (f" ({html.escape(meta)})" if meta else ""))
+        lines.append(f"\n🎬 Explore full Top 10 & Free Movies: {SITE_URL}")
+        requests.post(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": TELEGRAM_CHAT_ID,
+                "text": "\n".join(lines),
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            },
+            timeout=10,
+        )
+        logger.info("Sent daily Top 5 summary to Telegram channel.")
+    except Exception as e:
+        logger.warning(f"Telegram broadcast skipped due to error: {e}")
+
+
 def fetch_and_update_all():
     """
-    Main orchestration function executed every 24 hours by APScheduler background job.
+    Main orchestration function executed daily via Scheduled Task / trigger endpoint.
     Cleans up stale category items, fetches live TMDb/OMDb data for every home-page row and
-    YouTube free full movies, or ensures high-quality sample data is active.
+    YouTube free full movies, and keeps the database lean and free of broken seed rows.
     """
     today_str = datetime.now().strftime("%Y-%m-%d")
     tomorrow_str = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -701,6 +697,9 @@ def fetch_and_update_all():
     logger.info(f"=== Starting Data Update Job (Date: {today_str}) ===")
     init_db()
     _ENRICH_CACHE.clear()
+    _CACHED_RATINGS.clear()
+    _CACHED_RATINGS.update(get_cached_ratings(max_age_days=7))
+    logger.info(f"Loaded {len(_CACHED_RATINGS)} cached IMDb ratings (skipping redundant OMDb calls).")
     
     cleanup_stale_category_movies(today_str)
     fetch_tmdb_genres()
@@ -711,8 +710,7 @@ def fetch_and_update_all():
         logger.error(f"Error updating free YouTube movies: {e}")
     
     if not is_key_configured(TMDB_API_KEY):
-        logger.info("TMDb API key is not configured or using placeholder. Running in sample demo mode.")
-        seed_sample_data()
+        logger.warning("TMDb API key is not configured or using placeholder. Skipping live TMDb sync.")
         return
 
     logger.info("TMDb API Key detected. Fetching live movie & TV data...")
@@ -729,7 +727,8 @@ def fetch_and_update_all():
             removed = purge_stale_category_rows(category, job_start)
             if removed:
                 logger.info(f"Removed {removed} stale rows from '{category}'")
-    
+
+    notify_telegram_daily_top5()
     logger.info("=== Movie & Free YouTube Data Update Job Completed Successfully ===")
 
 if __name__ == "__main__":

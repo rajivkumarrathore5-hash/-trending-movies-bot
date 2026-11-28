@@ -1,6 +1,6 @@
 import sqlite3
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from config import DATABASE_PATH
 
 def get_db_connection():
@@ -58,6 +58,7 @@ def init_db():
     
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_category ON movies(category);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_imdb_rating ON movies(imdb_rating);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tmdb_media ON movies(tmdb_id, media_type);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_free_lang ON free_movies(language);")
     
     conn.commit()
@@ -296,4 +297,225 @@ def get_free_movies_languages():
     rows = cursor.fetchall()
     conn.close()
     return [row['language'] for row in rows if row['language']]
+
+
+def _is_fake_seed_channel(channel_id):
+    cid = (channel_id or "").strip()
+    return cid.startswith(("UC_hindi_", "UC_eng_", "UC_kor_"))
+
+
+def purge_fake_and_excess_free_movies(per_lang_limit=40):
+    """
+    Remove hardcoded fake placeholder seed entries whenever real YouTube movies
+    exist for that language, and cap stored rows per language so the SQLite table
+    and HTML payload never grow unbounded.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT DISTINCT language FROM free_movies")
+    langs = [r["language"] for r in cursor.fetchall() if r["language"]]
+
+    removed_fake = 0
+    removed_excess = 0
+    for lang in langs:
+        cursor.execute(
+            """
+            SELECT COUNT(*) as cnt FROM free_movies
+            WHERE language = ?
+              AND (channel_id IS NULL OR (channel_id NOT LIKE 'UC_hindi_%' AND channel_id NOT LIKE 'UC_eng_%' AND channel_id NOT LIKE 'UC_kor_%'))
+            """,
+            (lang,),
+        )
+        real_cnt = cursor.fetchone()["cnt"]
+        if real_cnt > 0:
+            cursor.execute(
+                """
+                DELETE FROM free_movies
+                WHERE language = ?
+                  AND (channel_id LIKE 'UC_hindi_%' OR channel_id LIKE 'UC_eng_%' OR channel_id LIKE 'UC_kor_%')
+                """,
+                (lang,),
+            )
+            removed_fake += cursor.rowcount
+
+        if per_lang_limit and per_lang_limit > 0:
+            cursor.execute(
+                """
+                DELETE FROM free_movies
+                WHERE language = ?
+                  AND id NOT IN (
+                      SELECT id FROM free_movies
+                      WHERE language = ?
+                      ORDER BY published_at DESC, id DESC
+                      LIMIT ?
+                  )
+                """,
+                (lang, lang, per_lang_limit),
+            )
+            removed_excess += cursor.rowcount
+
+    conn.commit()
+    conn.close()
+    return {"removed_fake": removed_fake, "removed_excess": removed_excess}
+
+
+def get_free_movies_capped(per_lang_limit=30):
+    """Retrieve at most per_lang_limit real free movies per language (newest first)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT DISTINCT language FROM free_movies ORDER BY language ASC")
+    langs = [r["language"] for r in cursor.fetchall() if r["language"]]
+
+    result = []
+    for lang in langs:
+        cursor.execute(
+            """
+            SELECT * FROM free_movies
+            WHERE language = ?
+              AND (channel_id IS NULL OR (channel_id NOT LIKE 'UC_hindi_%' AND channel_id NOT LIKE 'UC_eng_%' AND channel_id NOT LIKE 'UC_kor_%'))
+            ORDER BY published_at DESC, id DESC
+            LIMIT ?
+            """,
+            (lang, per_lang_limit),
+        )
+        rows = [dict(r) for r in cursor.fetchall()]
+        if not rows:
+            cursor.execute(
+                """
+                SELECT * FROM free_movies
+                WHERE language = ?
+                ORDER BY published_at DESC, id DESC
+                LIMIT ?
+                """,
+                (lang, per_lang_limit),
+            )
+            rows = [dict(r) for r in cursor.fetchall()]
+        result.extend(rows)
+
+    conn.close()
+    result.sort(key=lambda m: (m.get("published_at") or "", m.get("id") or 0), reverse=True)
+    return result
+
+
+def get_cached_ratings(max_age_days=7):
+    """Return {(media_type, tmdb_id): imdb_rating} for recently refreshed titles with valid ratings."""
+    cutoff = (datetime.utcnow() - timedelta(days=max_age_days)).isoformat()
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT media_type, tmdb_id, MAX(imdb_rating) as rating
+        FROM movies
+        WHERE imdb_rating IS NOT NULL AND imdb_rating > 0 AND last_updated >= ?
+        GROUP BY media_type, tmdb_id
+        """,
+        (cutoff,),
+    )
+    ratings = {(r["media_type"], r["tmdb_id"]): float(r["rating"]) for r in cursor.fetchall()}
+    conn.close()
+    return ratings
+
+
+def get_movie_by_tmdb_id(tmdb_id, media_type=None):
+    """
+    Fetch the best-enriched record for a title across categories, combining
+    all known watch providers and category labels for dedicated SEO detail pages.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if media_type:
+        cursor.execute(
+            "SELECT * FROM movies WHERE tmdb_id = ? AND media_type = ? ORDER BY last_updated DESC",
+            (tmdb_id, media_type),
+        )
+    else:
+        cursor.execute(
+            "SELECT * FROM movies WHERE tmdb_id = ? ORDER BY last_updated DESC",
+            (tmdb_id,),
+        )
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    if not rows:
+        return None
+
+    # Score rows to pick the richest primary record
+    def _richness(r):
+        return (
+            1 if r.get("backdrop_url") else 0,
+            1 if r.get("trailer_youtube_key") else 0,
+            1 if r.get("watch_provider") else 0,
+            1 if r.get("imdb_rating") else 0,
+            len(r.get("overview") or ""),
+        )
+
+    best = dict(max(rows, key=_richness))
+
+    # Merge unique providers & categories across all rows for this title
+    providers = []
+    categories = []
+    for r in rows:
+        cat = r.get("category")
+        if cat and cat not in categories:
+            categories.append(cat)
+        for p in (r.get("watch_provider") or "").split(","):
+            p_clean = p.strip()
+            if p_clean and p_clean.lower() != "free to watch" and p_clean not in providers:
+                providers.append(p_clean)
+    if providers:
+        best["watch_provider"] = ", ".join(providers[:5])
+    best["categories"] = categories
+    return best
+
+
+def get_similar_movies(tmdb_id, media_type, genres="", language="", limit=12):
+    """Return distinct related titles matching genre or language for internal SEO linking."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT * FROM movies
+        WHERE NOT (tmdb_id = ? AND media_type = ?)
+          AND poster_url IS NOT NULL AND poster_url != ''
+        GROUP BY tmdb_id, media_type
+        ORDER BY imdb_rating DESC NULLS LAST, release_date DESC
+        LIMIT 120
+        """,
+        (tmdb_id, media_type),
+    )
+    pool = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    target_genres = {g.strip().lower() for g in (genres or "").split(",") if g.strip()}
+    target_lang = (language or "").strip().upper()
+
+    def _sim_score(m):
+        m_genres = {g.strip().lower() for g in (m.get("genres") or "").split(",") if g.strip()}
+        overlap = len(target_genres & m_genres)
+        same_type = 1 if m.get("media_type") == media_type else 0
+        same_lang = 1 if (m.get("language") or "").strip().upper() == target_lang else 0
+        rating = float(m.get("imdb_rating") or 0)
+        return (overlap * 3 + same_type * 2 + same_lang * 2, rating)
+
+    pool.sort(key=_sim_score, reverse=True)
+    return pool[:limit]
+
+
+def get_all_distinct_titles():
+    """Return distinct titles for sitemap.xml and SEO directory generation."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT tmdb_id, media_type, title, MAX(last_updated) as last_updated,
+               MAX(imdb_rating) as imdb_rating, MAX(watch_provider) as watch_provider
+        FROM movies
+        WHERE tmdb_id IS NOT NULL AND title IS NOT NULL AND title != ''
+        GROUP BY tmdb_id, media_type
+        ORDER BY imdb_rating DESC NULLS LAST, last_updated DESC
+        """
+    )
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
 
