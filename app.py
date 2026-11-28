@@ -7,14 +7,13 @@ from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request
-from apscheduler.schedulers.background import BackgroundScheduler
-import atexit
 
 from config import (
     ENABLE_BACKGROUND_SCHEDULER,
     FREE_MOVIES_PER_LANG_LIMIT,
     GOOGLE_SITE_VERIFICATION,
     HOME_ROWS,
+    IS_VERCEL,
     OTT_HUBS,
     OTT_SEARCH_URLS,
     PLACEHOLDER_POSTER_URL,
@@ -43,11 +42,26 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400
 _UPDATE_LOCK = threading.Lock()
+
+
+@app.after_request
+def add_edge_cache_headers(response):
+    """Enable smart Vercel CDN caching for read-only public HTML/XML/static routes."""
+    if request.method == "GET" and response.status_code == 200:
+        if request.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800")
+        elif not request.path.startswith(("/api/", "/trigger-update")):
+            response.headers.setdefault("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400")
+    return response
 
 
 def setup_scheduler():
     """Configure and start APScheduler background job (standalone mode only)."""
+    import atexit
+    from apscheduler.schedulers.background import BackgroundScheduler
+
     scheduler = BackgroundScheduler(daemon=True)
     scheduler.add_job(
         func=_run_locked_update,
@@ -64,6 +78,9 @@ def setup_scheduler():
 
 
 def _run_locked_update():
+    if IS_VERCEL:
+        logger.info("Running on read-only Vercel serverless; updates run via GitHub Actions.")
+        return False
     if not _UPDATE_LOCK.acquire(blocking=False):
         logger.info("Update job already running; skipping duplicate trigger.")
         return False
@@ -74,24 +91,25 @@ def _run_locked_update():
         _UPDATE_LOCK.release()
 
 
-# Initialize SQLite database, clean legacy fake/excess free_movies on startup
-init_db()
-try:
-    cleanup_stats = purge_fake_and_excess_free_movies(per_lang_limit=max(FREE_MOVIES_PER_LANG_LIMIT, 40))
-    if cleanup_stats["removed_fake"] or cleanup_stats["removed_excess"]:
-        logger.info(f"Startup free_movies cleanup: {cleanup_stats}")
-except Exception as exc:
-    logger.warning(f"Startup free_movies cleanup skipped: {exc}")
+# Initialize SQLite database (skipped on read-only Vercel serverless where snapshot DB is bundled)
+if not IS_VERCEL:
+    init_db()
+    try:
+        cleanup_stats = purge_fake_and_excess_free_movies(per_lang_limit=max(FREE_MOVIES_PER_LANG_LIMIT, 40))
+        if cleanup_stats["removed_fake"] or cleanup_stats["removed_excess"]:
+            logger.info(f"Startup free_movies cleanup: {cleanup_stats}")
+    except Exception as exc:
+        logger.warning(f"Startup free_movies cleanup skipped: {exc}")
 
-if not get_all_movies() or not get_all_free_movies():
-    logger.info("Database is empty or missing free movies on start. Running initial fetch...")
-    _run_locked_update()
-elif not get_movies_by_category("top10_india"):
-    logger.info("New category rows missing. Running background sync...")
-    threading.Thread(target=_run_locked_update, name="InitialCategorySync", daemon=True).start()
+    if not get_all_movies() or not get_all_free_movies():
+        logger.info("Database is empty or missing free movies on start. Running initial fetch...")
+        _run_locked_update()
+    elif not get_movies_by_category("top10_india"):
+        logger.info("New category rows missing. Running background sync...")
+        threading.Thread(target=_run_locked_update, name="InitialCategorySync", daemon=True).start()
 
-# Only run APScheduler when explicitly enabled (disabled by default for PythonAnywhere WSGI safety)
-scheduler = setup_scheduler() if ENABLE_BACKGROUND_SCHEDULER else None
+# Only run APScheduler when explicitly enabled (disabled on PythonAnywhere WSGI and Vercel)
+scheduler = setup_scheduler() if (ENABLE_BACKGROUND_SCHEDULER and not IS_VERCEL) else None
 
 # Navbar pages: slug -> (label, url path)
 PAGES = {
@@ -658,6 +676,8 @@ def api_refresh():
     provided_key = request.headers.get("X-Trigger-Key") or request.args.get("key")
     if not provided_key or provided_key != TRIGGER_SECRET_KEY:
         return jsonify({"status": "error", "message": "Forbidden: Admin key required"}), 403
+    if IS_VERCEL:
+        return jsonify({"status": "readonly", "message": "Vercel deployment syncs automatically via GitHub Actions daily workflow."}), 200
     try:
         started = _run_locked_update()
         if not started:
@@ -680,6 +700,8 @@ def trigger_update():
     provided_key = request.args.get("key")
     if not provided_key or provided_key != TRIGGER_SECRET_KEY:
         return jsonify({"status": "error", "message": "Forbidden: Invalid or missing secret key"}), 403
+    if IS_VERCEL:
+        return jsonify({"status": "readonly", "message": "Vercel deployment syncs automatically via GitHub Actions daily workflow."}), 200
 
     if _UPDATE_LOCK.locked():
         return jsonify({"status": "busy", "message": "Update already running"})

@@ -1,17 +1,28 @@
 import sqlite3
 import os
 from datetime import datetime, timedelta
-from config import DATABASE_PATH
+from config import DATABASE_PATH, IS_VERCEL
 
-def get_db_connection():
-    """Create a database connection with dict-like row access."""
-    conn = sqlite3.connect(DATABASE_PATH)
+def get_db_connection(read_only=None):
+    """Create a database connection with dict-like row access (read-only immutable mode on Vercel)."""
+    use_ro = IS_VERCEL if read_only is None else read_only
+    if use_ro:
+        # URI immutable mode ensures SQLite never tries to create journal/lock files on read-only serverless disk
+        uri_path = DATABASE_PATH.replace("\\", "/")
+        conn = sqlite3.connect(f"file:{uri_path}?mode=ro&immutable=1", uri=True)
+    else:
+        parent = os.path.dirname(DATABASE_PATH)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
 def init_db():
     """Initialize the SQLite database and create tables if they do not exist."""
-    conn = get_db_connection()
+    if IS_VERCEL:
+        return
+    conn = get_db_connection(read_only=False)
     cursor = conn.cursor()
     
     cursor.execute("""

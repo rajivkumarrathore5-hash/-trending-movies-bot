@@ -1,0 +1,49 @@
+name: Daily CinePulse OTT Sync
+
+on:
+  schedule:
+    # Runs daily at 01:00 UTC (06:30 AM IST)
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-movies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Refresh CinePulse SQLite snapshot
+        env:
+          DATABASE_PATH: data/cinepulse_snapshot.db
+          SITE_URL: https://cinepulse-in.vercel.app
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python -u update_data.py
+          python -c "import sqlite3; c=sqlite3.connect('data/cinepulse_snapshot.db'); c.execute('VACUUM'); c.close()"
+
+      - name: Commit & push updated snapshot (triggers Vercel auto-redeploy)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/cinepulse_snapshot.db
+          if git diff --cached --quiet; then
+            echo "No database changes to commit."
+          else
+            git commit -m "Auto-sync daily OTT movies & shows snapshot"
+            git push
+          fi

@@ -25,10 +25,29 @@ TRIGGER_SECRET_KEY = os.getenv("TRIGGER_SECRET_KEY", "cinepulse-splasdf54248ase2
 # APPLICATION, SEO & DEPLOYMENT CONFIGURATION
 # ==============================================================================
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DATABASE_PATH = os.path.join(BASE_DIR, "database.db")
+IS_VERCEL = os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV"))
+SNAPSHOT_DATABASE_PATH = os.path.join(BASE_DIR, "data", "cinepulse_snapshot.db")
 
-# Public canonical base URL (override via SITE_URL env var if custom domain is added)
-SITE_URL = os.getenv("SITE_URL", "https://cineplus.pythonanywhere.com").rstrip("/")
+if os.getenv("DATABASE_PATH"):
+    DATABASE_PATH = os.path.abspath(os.getenv("DATABASE_PATH"))
+elif IS_VERCEL:
+    DATABASE_PATH = SNAPSHOT_DATABASE_PATH
+else:
+    DATABASE_PATH = os.path.join(BASE_DIR, "database.db")
+
+# Public canonical base URL:
+# - Respects explicit SITE_URL env var if set
+# - Auto-detects Vercel production domain (e.g., https://cinepulse-in.vercel.app)
+# - Falls back to PythonAnywhere domain outside Vercel
+_vercel_prod_host = os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+if os.getenv("SITE_URL"):
+    SITE_URL = os.getenv("SITE_URL").strip().rstrip("/")
+elif _vercel_prod_host:
+    SITE_URL = f"https://{_vercel_prod_host}".rstrip("/")
+elif IS_VERCEL:
+    SITE_URL = "https://cinepulse-in.vercel.app"
+else:
+    SITE_URL = "https://cineplus.pythonanywhere.com"
 
 # Google Search Console HTML meta verification token (the content="..." value only)
 # Example: export GOOGLE_SITE_VERIFICATION="abc123xyz..."

@@ -9,9 +9,10 @@ venv/
 ENV/
 .env
 
-# SQLite
+# SQLite (keep Vercel bundled snapshot tracked)
 *.db
 *.sqlite3
+!data/cinepulse_snapshot.db
 
 # IDEs
 .vscode/
