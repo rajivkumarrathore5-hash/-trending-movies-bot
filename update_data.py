@@ -463,14 +463,15 @@ def parse_tmdb_item(item, category, media_type="movie", rank=None):
                 watch_provider = ", ".join(valid_provs)
             else:
                 watch_provider = "Free to Watch"
-    elif category == "ott_netflix":
-        watch_provider = "Netflix"
-    elif category == "ott_prime":
-        watch_provider = "Amazon Prime Video"
-    elif category == "ott_hotstar":
-        watch_provider = "JioHotstar"
-    elif category == "ott_zee5":
-        watch_provider = "Zee5"
+    elif category in ("ott_netflix", "ott_prime", "ott_hotstar", "ott_zee5"):
+        row_plat = {
+            "ott_netflix": "Netflix",
+            "ott_prime": "Amazon Prime Video",
+            "ott_hotstar": "JioHotstar",
+            "ott_zee5": "Zee5",
+        }[category]
+        extras = [p.strip() for p in watch_prov.split(",") if p.strip() and p.strip().lower() != row_plat.lower()]
+        watch_provider = ", ".join([row_plat] + extras[:2])
     else:
         watch_provider = watch_prov
         if not watch_provider and media_type == "movie" and _is_recent_theatrical(release_date):
@@ -822,15 +823,15 @@ def build_category_plan(today_str, tomorrow_str):
         ("top_rated", "/tv/top_rated", {}, "tv", 10),
     ]
 
-    # --- OTT Rows (including Hotstar multi-provider 122|2336) ---
+    # --- OTT Rows (strict flatrate subscription streaming only — no Rent/Buy leaks) ---
     for cat, pid in (
         ("ott_netflix", OTT_PROVIDER_IDS["netflix"]),
         ("ott_prime", OTT_PROVIDER_IDS["prime"]),
         ("ott_hotstar", OTT_PROVIDER_IDS["hotstar"]),
         ("ott_zee5", OTT_PROVIDER_IDS["zee5"])
     ):
-        plan.append((cat, "/discover/movie", {**popular, "watch_region": "IN", "with_watch_providers": str(pid)}, "movie", 15))
-        plan.append((cat, "/discover/tv", {**popular, "watch_region": "IN", "with_watch_providers": str(pid)}, "tv", 10))
+        plan.append((cat, "/discover/movie", {**popular, **ott_in, "with_watch_providers": str(pid)}, "movie", 18))
+        plan.append((cat, "/discover/tv", {**popular, **ott_in, "with_watch_providers": str(pid)}, "tv", 14))
     return plan
 
 def _slugify_title(text):

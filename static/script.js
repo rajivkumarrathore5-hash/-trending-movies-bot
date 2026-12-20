@@ -371,8 +371,17 @@ document.addEventListener("DOMContentLoaded", () => {
         return true;
     }
 
+    const ROW_PLATFORM_LABEL = {
+        ott_netflix: "Netflix",
+        ott_prime: "Amazon Prime Video",
+        ott_hotstar: "JioHotstar",
+        ott_zee5: "Zee5",
+        mx_player_movies: "Amazon MX Player",
+        mx_player_series: "Amazon MX Player"
+    };
+
     // --- Cards ---
-    function createMovieCard(movie) {
+    function createMovieCard(movie, rowKey = "") {
         const card = document.createElement("article");
         card.className = "movie-card";
         card.tabIndex = 0;
@@ -385,9 +394,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const detailPath = getDetailPath(movie);
         const countdown = getComingSoonCountdown(movie.release_date);
 
+        const rowPlatform = rowKey ? (ROW_PLATFORM_LABEL[rowKey] || "") : "";
+        const displayProvider = rowPlatform || ((movie.watch_provider && movie.watch_provider.trim()) ? movie.watch_provider.split(",")[0].trim() : "");
         let providerHtml = "";
-        if (movie.watch_provider && movie.watch_provider.trim()) {
-            const first = movie.watch_provider.split(",")[0].trim();
+        if (displayProvider) {
+            const first = displayProvider;
             const isTheatre = first === "In Theatres";
             providerHtml = `<a href="${escapeHtml(getOttSearchUrl(first, movie.title))}" target="_blank" rel="noopener noreferrer"
                 class="badge-provider-card ${isTheatre ? "badge-theatre" : ""}" title="${isTheatre ? "Book tickets on BookMyShow" : "Watch " + escapeHtml(movie.title) + " on " + escapeHtml(first)}">
@@ -558,7 +569,7 @@ document.addEventListener("DOMContentLoaded", () => {
         items.forEach((m, i) => {
             if (isFree) scroller.appendChild(createFreeMovieCard(m));
             else if (row.type === "top10") scroller.appendChild(createTop10Card(m, i));
-            else scroller.appendChild(createMovieCard(m));
+            else scroller.appendChild(createMovieCard(m, row.key));
         });
 
         const mkBtn = (dir) => {

@@ -355,6 +355,43 @@ def get_grouped_movie_data():
         items = get_top_rated(min_rating=8.0) if key == "top_rated" else get_movies_by_category(key)
         data[key] = [_enrich_display_provider(dict(m), ref_date) for m in items]
 
+    # Smart Cross-Row OTT Exclusivity:
+    # Many licensed classics (e.g. Law & Order: SVU, Interstellar, Inception) legitimately stream on 2-3 platforms in India.
+    # To prevent identical #1 cards repeating across Netflix -> Prime Video -> Hotstar -> Zee5,
+    # prioritize titles unique/unclaimed by an earlier peer OTT row (backfilling only if a row has < 10 unique picks).
+    peer_ott_rows = ("ott_netflix", "ott_prime", "ott_hotstar", "ott_zee5")
+    ott_platform_counts = {}
+    for rk in peer_ott_rows:
+        seen_in_row = set()
+        for m in data.get(rk, []):
+            k = (m.get("media_type"), m.get("tmdb_id"))
+            if k not in seen_in_row:
+                seen_in_row.add(k)
+                ott_platform_counts[k] = ott_platform_counts.get(k, 0) + 1
+
+    claimed_ott = set()
+    for rk in peer_ott_rows:
+        items = data.get(rk, [])
+        if not items:
+            continue
+        # Rank strictly exclusive titles (1 OTT only) ahead of multi-OTT titles, then skip titles already claimed by earlier rows
+        exclusive = [m for m in items if ott_platform_counts.get((m.get("media_type"), m.get("tmdb_id")), 1) == 1]
+        shared_unclaimed = [
+            m for m in items
+            if ott_platform_counts.get((m.get("media_type"), m.get("tmdb_id")), 1) > 1
+            and (m.get("media_type"), m.get("tmdb_id")) not in claimed_ott
+        ]
+        shared_claimed = [
+            m for m in items
+            if (m.get("media_type"), m.get("tmdb_id")) in claimed_ott
+        ]
+        ordered = exclusive + shared_unclaimed
+        if len(ordered) < 10:
+            ordered = ordered + shared_claimed[: max(0, 10 - len(ordered))]
+        data[rk] = ordered
+        for m in ordered:
+            claimed_ott.add((m.get("media_type"), m.get("tmdb_id")))
+
     free_movies = get_free_movies_capped(per_lang_limit=FREE_MOVIES_PER_LANG_LIMIT)
     free_movies_languages = sorted({m.get("language") for m in free_movies if m.get("language")})
 
@@ -419,14 +456,24 @@ def build_normalized_payload(data, hero_items):
     catalog = {}
     row_ids = {}
 
+    def _merge_providers(a, b):
+        out, seen = [], set()
+        for src in (a or "", b or ""):
+            for p in src.split(","):
+                p = p.strip()
+                if p and p.lower() not in seen:
+                    seen.add(p.lower())
+                    out.append(p)
+        return ", ".join(out[:4])
+
     def _register(m):
         k = f"{'t' if m.get('media_type') == 'tv' else 'm'}{m.get('tmdb_id')}"
         if k not in catalog:
             catalog[k] = _compact_movie_record(m)
         else:
             existing = catalog[k]
-            if not existing.get("watch_provider") and m.get("watch_provider"):
-                existing["watch_provider"] = m["watch_provider"]
+            if m.get("watch_provider"):
+                existing["watch_provider"] = _merge_providers(existing.get("watch_provider"), m.get("watch_provider"))
             for opt in ("runtime", "director", "certification", "tagline", "vote_count", "cast_json"):
                 if not existing.get(opt) and m.get(opt):
                     existing[opt] = m[opt]
