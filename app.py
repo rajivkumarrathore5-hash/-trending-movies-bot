@@ -72,7 +72,7 @@ def add_edge_cache_headers(response):
         elif request.path == "/sw.js":
             response.headers["Cache-Control"] = "no-cache"
             response.headers["Service-Worker-Allowed"] = "/"
-        elif request.path.startswith("/api/search") or request.path.startswith("/api/title/"):
+        elif request.path.startswith("/api/search") or request.path.startswith("/api/title/") or request.path == "/api/movies":
             response.headers["Cache-Control"] = "public, max-age=300"
             response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=3600"
             response.headers["CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=3600"
@@ -643,6 +643,12 @@ def browse_hub_page(slug):
     if slug not in COLLECTION_HUBS_BY_SLUG:
         abort(404)
     return render_page("home", browse_slug=slug)
+
+
+@app.route("/privacy-policy")
+def privacy_policy_page():
+    """Public Privacy Policy page required for Google Play Store listing."""
+    return render_template("privacy.html", site_url=SITE_URL)
 
 
 def _build_detail_faqs(item, media_label, year_str, providers, lang_name, cast_list, director, runtime_str):

@@ -18,3 +18,15 @@ ENV/
 .vscode/
 .idea/
 *.swp
+
+# Android App build artifacts & release signing keys (NEVER commit keystores!)
+android_app/.gradle/
+android_app/.idea/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+android_app/keystore.properties
+*.apk
+*.aab
+*.jks
+*.keystore

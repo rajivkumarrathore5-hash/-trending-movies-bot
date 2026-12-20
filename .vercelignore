@@ -1,0 +1,8 @@
+android_app/
+database.db
+cinepulse.db
+*.apk
+*.aab
+*.jks
+*.keystore
+__pycache__/
