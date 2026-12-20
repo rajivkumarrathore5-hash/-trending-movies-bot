@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import `in`.cinepulse.app.data.*
+import `in`.cinepulse.app.ui.components.NeonGlowDivider
+import `in`.cinepulse.app.ui.components.ProvideNeonBeamClock
 import `in`.cinepulse.app.ui.screens.*
 import `in`.cinepulse.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -49,12 +52,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CinePulseTheme {
-                CinePulseApp(
-                    watchlistStore = watchlistStore,
-                    initialDeepLink = deepLinkUri,
-                    onOpenExternalUrl = { url -> openExternalUrl(url) },
-                    onShareText = { text -> shareText(text) }
-                )
+                ProvideNeonBeamClock {
+                    CinePulseApp(
+                        watchlistStore = watchlistStore,
+                        initialDeepLink = deepLinkUri,
+                        onOpenExternalUrl = { url -> openExternalUrl(url) },
+                        onShareText = { text -> shareText(text) }
+                    )
+                }
             }
         }
     }
@@ -164,40 +169,52 @@ private fun CinePulseApp(
 
     Scaffold(
         containerColor = CineBg,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = CineSurface2,
+                    contentColor = CineText,
+                    actionColor = CineCyan
+                )
+            }
+        },
         bottomBar = {
             if (selectedMovie == null) {
-                NavigationBar(containerColor = Color(0xFF161618), contentColor = CineText) {
-                    BottomTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { activeTab = tab },
-                            icon = {
-                                when (tab) {
-                                    BottomTab.HOME -> Icon(Icons.Filled.Home, contentDescription = tab.label)
-                                    BottomTab.SEARCH -> Icon(Icons.Filled.Search, contentDescription = tab.label)
-                                    BottomTab.WATCHLIST -> {
-                                        if (watchlist.isNotEmpty()) {
-                                            BadgedBox(badge = { Badge(containerColor = CineCrimson) { Text("${watchlist.size}") } }) {
+                Column {
+                    NeonGlowDivider()
+                    NavigationBar(containerColor = Color(0xFF080D1B), contentColor = CineText) {
+                        BottomTab.entries.forEach { tab ->
+                            val selected = activeTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { activeTab = tab },
+                                icon = {
+                                    when (tab) {
+                                        BottomTab.HOME -> Icon(Icons.Filled.Home, contentDescription = tab.label)
+                                        BottomTab.SEARCH -> Icon(Icons.Filled.Search, contentDescription = tab.label)
+                                        BottomTab.WATCHLIST -> {
+                                            if (watchlist.isNotEmpty()) {
+                                                BadgedBox(badge = { Badge(containerColor = CineCrimson) { Text("${watchlist.size}") } }) {
+                                                    Icon(Icons.Filled.Bookmark, contentDescription = tab.label)
+                                                }
+                                            } else {
                                                 Icon(Icons.Filled.Bookmark, contentDescription = tab.label)
                                             }
-                                        } else {
-                                            Icon(Icons.Filled.Bookmark, contentDescription = tab.label)
                                         }
+                                        BottomTab.MORE -> Icon(Icons.Filled.Menu, contentDescription = tab.label)
                                     }
-                                    BottomTab.MORE -> Icon(Icons.Filled.Menu, contentDescription = tab.label)
-                                }
-                            },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = CineCrimson,
-                                selectedTextColor = Color.White,
-                                unselectedIconColor = CineMuted,
-                                unselectedTextColor = CineMuted,
-                                indicatorColor = CineCrimson.copy(alpha = 0.14f)
+                                },
+                                label = { Text(tab.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = CineCyan,
+                                    selectedTextColor = CineCyan,
+                                    unselectedIconColor = CineMuted,
+                                    unselectedTextColor = CineMuted,
+                                    indicatorColor = CineCyan.copy(alpha = 0.16f)
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }

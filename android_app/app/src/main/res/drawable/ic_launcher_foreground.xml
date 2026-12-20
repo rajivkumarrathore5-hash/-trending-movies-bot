@@ -4,22 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle crimson ring -->
+    <!-- Sci-Fi Neon Cyan Outer Ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#DC143C"
-        android:strokeAlpha="0.45"
-        android:strokeWidth="2.5"
+        android:strokeColor="#00E5FF"
+        android:strokeAlpha="0.85"
+        android:strokeWidth="2.8"
         android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z" />
-    <!-- Crimson Play Triangle -->
+    <!-- Neon Crimson Play Triangle -->
     <path
-        android:fillColor="#DC143C"
+        android:fillColor="#FF1E56"
         android:pathData="M42,32 L74,54 L42,76 Z" />
-    <!-- Gold Pulse Wave -->
+    <!-- Glowing Electric Cyan Pulse Wave -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#F5C518"
-        android:strokeWidth="3.6"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M24,63 L36,63 L41,53 L47,70 L52,58 L58,63 L84,63" />
+    <!-- Hot White Core on Pulse Wave -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M24,63 L36,63 L41,53 L47,70 L52,58 L58,63 L84,63" />

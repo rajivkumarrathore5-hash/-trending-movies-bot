@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import `in`.cinepulse.app.data.*
+import `in`.cinepulse.app.ui.components.*
 import `in`.cinepulse.app.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -65,25 +67,56 @@ fun HomeScreen(
     var selectedFreeLang by remember { mutableStateOf("All") }
 
     if (isLoading && feed == null) {
-        Box(modifier = Modifier.fillMaxSize().background(CineBg), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(color = CineCrimson)
-                Text("Loading India's Top OTT Picks...", color = CineMuted, fontSize = 14.sp)
+        SciFiBackdrop {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                NeonBeamBox(
+                    cornerRadius = 20.dp,
+                    canalWidth = 2.6.dp,
+                    palette = NeonPalettes.CyberCyan,
+                    dualBeam = true
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        CircularProgressIndicator(color = CineCyan, strokeWidth = 3.dp)
+                        Text("SYNCING INDIA OTT MATRIX...", color = CineCyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                    }
+                }
             }
         }
         return
     }
 
     if (errorMessage != null && feed == null) {
-        Box(modifier = Modifier.fillMaxSize().background(CineBg).padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.WifiOff, contentDescription = null, tint = CineCrimson, modifier = Modifier.size(48.dp))
-                Text("Couldn't connect to CinePulse", color = CineText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(errorMessage, color = CineMuted, fontSize = 13.sp)
-                Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(containerColor = CineCrimson)) {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Try Again")
+        SciFiBackdrop {
+            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                NeonBeamBox(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    canalWidth = 2.6.dp,
+                    palette = NeonPalettes.CrimsonPulse,
+                    dualBeam = true
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Filled.WifiOff, contentDescription = null, tint = CineCrimson, modifier = Modifier.size(48.dp))
+                        Text("Signal Lost • Offline", color = CineText, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                        Text(errorMessage, color = CineMuted, fontSize = 13.sp)
+                        Button(
+                            onClick = onRefresh,
+                            colors = ButtonDefaults.buttonColors(containerColor = CineCyan, contentColor = CineBg),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Reconnect", fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
                 }
             }
         }
@@ -158,7 +191,7 @@ fun HomeScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CineBg)) {
+    SciFiBackdrop {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -166,9 +199,9 @@ fun HomeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                contentPadding = PaddingValues(bottom = 104.dp)
             ) {
-                // Branded Header + Category Filter
+                // Sci-Fi Branded Header + Category Filter
                 item(key = "header") {
                     Column(
                         modifier = Modifier
@@ -181,25 +214,37 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)) { append("CINE") }
-                                    withStyle(SpanStyle(color = CineCrimson, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)) { append("PULSE") }
-                                },
-                                fontSize = 22.sp
-                            )
-                            Surface(
-                                color = CineSurface,
-                                shape = RoundedCornerShape(99.dp),
-                                border = BorderStroke(1.dp, CineBorder)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(CineCyan)
+                                )
+                                Text(
+                                    text = buildAnnotatedString {
+                                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)) { append("CINE") }
+                                        withStyle(SpanStyle(color = CineCyan, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)) { append("PULSE") }
+                                    },
+                                    fontSize = 23.sp
+                                )
+                            }
+                            NeonBeamBox(
+                                cornerRadius = 99.dp,
+                                canalWidth = 1.5.dp,
+                                palette = NeonPalettes.CyberCyan,
+                                innerBackground = Color(0xFF0A1224)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CineGold, modifier = Modifier.size(13.dp))
-                                    Text("India OTT Guide", color = CineText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CineCyan, modifier = Modifier.size(13.dp))
+                                    Text("INDIA OTT • LIVE", color = CineText, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
                                 }
                             }
                         }
@@ -208,29 +253,29 @@ fun HomeScreen(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(PageCategory.entries) { cat ->
                                 val active = selectedCategory == cat
-                                FilterChip(
-                                    selected = active,
+                                Surface(
                                     onClick = { selectedCategory = cat },
-                                    label = { Text(cat.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CineCrimson,
-                                        selectedLabelColor = Color.White,
-                                        containerColor = CineSurface,
-                                        labelColor = CineMuted
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = active,
-                                        borderColor = CineBorder,
-                                        selectedBorderColor = CineCrimson
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (active) CineCyan.copy(alpha = 0.22f) else CineSurface,
+                                    border = BorderStroke(
+                                        width = if (active) 1.3.dp else 1.dp,
+                                        color = if (active) CineCyan else Color(0x2838BDF8)
                                     )
-                                )
+                                ) {
+                                    Text(
+                                        text = cat.label,
+                                        color = if (active) Color.White else CineMuted,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // 5-Slide Auto-Scrolling Hero Spotlight Carousel
+                // 5-Slide Auto-Scrolling Hero Spotlight Carousel with Dual Neon Laser Beams!
                 if (filteredHero.isNotEmpty()) {
                     item(key = "hero") {
                         HeroCarousel(
@@ -274,19 +319,19 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             item {
-                                Text("Mood:", color = CineGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("MOOD:", color = CineCyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                             }
                             items(safeFeed.moodFilters, key = { it.slug }) { mood ->
                                 val active = selectedMood == mood.slug
                                 Surface(
                                     onClick = { selectedMood = if (active) "" else mood.slug },
                                     shape = RoundedCornerShape(99.dp),
-                                    color = if (active) CineGold.copy(alpha = 0.22f) else Color(0x0DFFFFFF),
-                                    border = BorderStroke(1.dp, if (active) CineGold else CineBorder)
+                                    color = if (active) CineViolet.copy(alpha = 0.28f) else Color(0xAA0D1322),
+                                    border = BorderStroke(1.dp, if (active) CineMagenta else Color(0x338B5CF6))
                                 ) {
                                     Text(
                                         text = mood.label,
-                                        color = if (active) Color.White else CineMuted,
+                                        color = if (active) Color.White else CineTextSoft,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -305,16 +350,16 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Filtered view active", color = CineMuted, fontSize = 12.sp)
+                            Text("Filtered matrix active", color = CineCyan, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             TextButton(onClick = { selectedOtt = ""; selectedMood = "" }) {
-                                Text("Reset Filters", color = CineCrimson, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Reset Filters", color = CineCrimson, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                             }
                         }
                     }
                 }
 
-                // Category Carousels
-                items(visibleRows, key = { it.first.key }) { (row, movies) ->
+                // Category Carousels with Stage-Colored Running Neon Borders
+                itemsIndexed(visibleRows, key = { _, pair -> pair.first.key }) { rowIndex, (row, movies) ->
                     if (row.type == "free") {
                         FreeMoviesRow(
                             title = row.title,
@@ -333,9 +378,23 @@ fun HomeScreen(
                             onToggleWatchlist = onToggleWatchlist
                         )
                     } else {
+                        val palette = when {
+                            row.series -> NeonPalettes.VioletSeries
+                            rowIndex % 3 == 0 -> NeonPalettes.CyberCyan
+                            rowIndex % 3 == 1 -> NeonPalettes.VioletSeries
+                            else -> NeonPalettes.CrimsonPulse
+                        }
+                        val accent = when {
+                            row.series -> CineMagenta
+                            rowIndex % 3 == 0 -> CineCyan
+                            rowIndex % 3 == 1 -> CineViolet
+                            else -> CineCrimson
+                        }
                         StandardMovieRow(
                             title = row.title,
                             movies = movies,
+                            palette = palette,
+                            accentColor = accent,
                             watchlistKeys = watchlistKeys,
                             onMovieClick = onMovieClick,
                             onToggleWatchlist = onToggleWatchlist
@@ -353,9 +412,9 @@ fun HomeScreen(
                             Text("No matching titles found", color = CineText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Button(
                                 onClick = { selectedOtt = ""; selectedMood = ""; selectedCategory = PageCategory.ALL },
-                                colors = ButtonDefaults.buttonColors(containerColor = CineCrimson)
+                                colors = ButtonDefaults.buttonColors(containerColor = CineCyan, contentColor = CineBg)
                             ) {
-                                Text("Reset Filters")
+                                Text("Reset Filters", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -363,51 +422,73 @@ fun HomeScreen(
             }
         }
 
-        // Surprise Me Floating Action Button
-        ExtendedFloatingActionButton(
-            onClick = {
-                val pool = visibleRows
-                    .filter { it.first.type != "free" }
-                    .flatMap { it.second }
-                    .distinctBy { it.uniqueKey }
-                val highRated = pool.filter { (it.imdbRating ?: 0.0) >= 7.0 }
-                val pick = (if (highRated.size >= 3) highRated else pool).randomOrNull()
-                if (pick != null) onSurprisePick(pick)
-            },
+        // Sci-Fi Glowing Neon-Bordered Surprise Me Pill Button
+        NeonBeamBox(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 16.dp),
-            containerColor = CineCrimson,
-            contentColor = Color.White,
-            icon = { Icon(Icons.Filled.Casino, contentDescription = "Surprise Me") },
-            text = { Text("Surprise Me", fontWeight = FontWeight.Bold) }
-        )
+            cornerRadius = 99.dp,
+            canalWidth = 2.4.dp,
+            palette = NeonPalettes.HeroDual,
+            dualBeam = true,
+            innerBackground = Color(0xFF0E162B)
+        ) {
+            Row(
+                modifier = Modifier
+                    .clickable {
+                        val pool = visibleRows
+                            .filter { it.first.type != "free" }
+                            .flatMap { it.second }
+                            .distinctBy { it.uniqueKey }
+                        val highRated = pool.filter { (it.imdbRating ?: 0.0) >= 7.0 }
+                        val pick = (if (highRated.size >= 3) highRated else pool).randomOrNull()
+                        if (pick != null) onSurprisePick(pick)
+                    }
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF1E1B4B), Color(0xFF164E63), Color(0xFF4C0519))
+                        )
+                    )
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Casino, contentDescription = "Surprise Me", tint = CineCyan, modifier = Modifier.size(20.dp))
+                Text("Surprise Me", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, letterSpacing = 0.4.sp)
+            }
+        }
     }
 }
 
 @Composable
 private fun OttPill(label: String, selected: Boolean, gold: Boolean = false, onClick: () -> Unit) {
     val bg = when {
-        selected && gold -> CineGold
-        selected -> CineCrimson
+        selected && gold -> CineGold.copy(alpha = 0.25f)
+        selected -> CineCyan.copy(alpha = 0.22f)
         else -> CineSurface
     }
     val fg = when {
-        selected && gold -> CineBg
+        selected && gold -> CineGold
         selected -> Color.White
-        else -> CineText
+        else -> CineTextSoft
+    }
+    val borderCol = when {
+        selected && gold -> CineGold
+        selected -> CineCyan
+        gold -> CineGold.copy(alpha = 0.35f)
+        else -> Color(0x2838BDF8)
     }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(99.dp),
         color = bg,
-        border = BorderStroke(1.dp, if (selected) bg else CineBorder)
+        border = BorderStroke(if (selected) 1.3.dp else 1.dp, borderCol)
     ) {
         Text(
             text = label,
             color = fg,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
         )
     }
@@ -433,148 +514,183 @@ private fun HeroCarousel(
         }
     }
 
-    Box(
+    NeonBeamBox(
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp)
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, CineBorder, RoundedCornerShape(16.dp))
+            .height(352.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        cornerRadius = 18.dp,
+        canalWidth = 3.2.dp,
+        palette = NeonPalettes.HeroDual,
+        dualBeam = true,
+        innerBackground = CineSurface
     ) {
-        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-            val movie = items[page]
-            val saved = watchlistKeys.contains(movie.uniqueKey)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable { onMovieClick(movie) }
-            ) {
-                AsyncImage(
-                    model = movie.backdropUrl.ifBlank { movie.posterUrl },
-                    contentDescription = movie.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                val movie = items[page]
+                val saved = watchlistKeys.contains(movie.uniqueKey)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color(0x33121212), Color(0xAA121212), Color(0xF5121212))
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(16.dp)
+                        .clickable { onMovieClick(movie) }
                 ) {
-                    Surface(color = CineCrimson, shape = RoundedCornerShape(4.dp)) {
-                        val yr = if (movie.releaseYear.isNotBlank()) " • NEW ${movie.releaseYear}" else ""
-                        Text(
-                            text = "#${page + 1} TRENDING$yr",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = movie.title,
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 28.sp
+                    AsyncImage(
+                        model = movie.backdropUrl.ifBlank { movie.posterUrl },
+                        contentDescription = movie.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0x40060913),
+                                        Color(0xB2060913),
+                                        Color(0xFA060913)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(16.dp)
                     ) {
-                        if (movie.imdbRating != null) {
-                            Text("★ ${String.format("%.1f", movie.imdbRating)}", color = CineGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                        if (movie.genreList.isNotEmpty()) {
+                        Surface(
+                            color = Color(0xCC0A1628),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, CineCyan)
+                        ) {
+                            val yr = if (movie.releaseYear.isNotBlank()) " • NEW ${movie.releaseYear}" else ""
                             Text(
-                                movie.genreList.take(2).joinToString(" • "),
-                                color = Color(0xFFD4D4D8),
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "⚡ #${page + 1} TRENDING$yr",
+                                color = CineCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
-                        if (movie.primaryProvider.isNotBlank()) {
-                            Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(99.dp)) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = movie.title,
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 28.sp
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (movie.imdbRating != null) {
+                                Text("★ ${String.format("%.1f", movie.imdbRating)}", color = CineGold, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            }
+                            if (movie.genreList.isNotEmpty()) {
                                 Text(
-                                    text = movie.primaryProvider,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    movie.genreList.take(2).joinToString(" • "),
+                                    color = CineTextSoft,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (movie.primaryProvider.isNotBlank()) {
+                                Surface(
+                                    color = CineViolet.copy(alpha = 0.28f),
+                                    shape = RoundedCornerShape(99.dp),
+                                    border = BorderStroke(0.8.dp, CineViolet.copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        text = movie.primaryProvider,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF0284C7), Color(0xFF06B6D4), Color(0xFF8B5CF6))
+                                        )
+                                    )
+                                    .border(1.dp, Color(0x88FFFFFF), RoundedCornerShape(10.dp))
+                                    .clickable { if (movie.trailerYoutubeKey.isNotBlank()) onWatchTrailer(movie) else onMovieClick(movie) }
+                                    .padding(horizontal = 15.dp, vertical = 9.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        if (movie.trailerYoutubeKey.isNotBlank()) "Trailer" else "Explore",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onMovieClick(movie) },
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0x880D1322),
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.dp, CineCyan.copy(alpha = 0.6f)),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Details", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            IconButton(
+                                onClick = { onToggleWatchlist(movie) },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(if (saved) CineGold else Color(0x880D1322))
+                                    .border(1.dp, if (saved) CineGold else CineCyan.copy(alpha = 0.5f), CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    contentDescription = "Save to My List",
+                                    tint = if (saved) CineBg else CineCyan,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            onClick = { if (movie.trailerYoutubeKey.isNotBlank()) onWatchTrailer(movie) else onMovieClick(movie) },
-                            colors = ButtonDefaults.buttonColors(containerColor = CineCrimson),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (movie.trailerYoutubeKey.isNotBlank()) "Trailer" else "Explore", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                        OutlinedButton(
-                            onClick = { onMovieClick(movie) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0x55FFFFFF)),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Details", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        }
-                        IconButton(
-                            onClick = { onToggleWatchlist(movie) },
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (saved) CineGold else Color(0x33FFFFFF))
-                        ) {
-                            Icon(
-                                imageVector = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = "Save to My List",
-                                tint = if (saved) CineBg else Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
                 }
             }
-        }
 
-        // 5-Slide Progress Indicators
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            repeat(items.size) { idx ->
-                val active = pagerState.currentPage == idx
-                Box(
-                    modifier = Modifier
-                        .width(if (active) 24.dp else 10.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(if (active) CineCrimson else Color(0x66FFFFFF))
-                )
+            // 5-Slide Glowing Neon Progress Indicators
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                repeat(items.size) { idx ->
+                    val active = pagerState.currentPage == idx
+                    Box(
+                        modifier = Modifier
+                            .width(if (active) 24.dp else 10.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (active) CineCyan else Color(0x55FFFFFF))
+                    )
+                }
             }
         }
     }
@@ -589,31 +705,32 @@ private fun Top10Row(
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
     Column(modifier = Modifier.padding(top = 14.dp)) {
-        Text(
-            text = title,
-            color = CineText,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+        SciFiSectionHeader(title = title, accentColor = CineGold)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(movies, key = { i, m -> "t10-${i}-${m.uniqueKey}" }) { index, movie ->
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "${index + 1}",
-                        color = Color(0xFF4A4A52),
-                        fontSize = 68.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(end = 2.dp, bottom = 18.dp)
+                        style = TextStyle(
+                            brush = Brush.verticalGradient(
+                                listOf(CineCyan, CineViolet, Color(0xFF1E293B))
+                            ),
+                            fontSize = 68.sp,
+                            fontWeight = FontWeight.Black
+                        ),
+                        modifier = Modifier.padding(end = 3.dp, bottom = 18.dp)
                     )
                     MoviePosterCard(
                         movie = movie,
                         isSaved = watchlistKeys.contains(movie.uniqueKey),
                         onClick = { onMovieClick(movie) },
-                        onToggleWatchlist = { onToggleWatchlist(movie) }
+                        onToggleWatchlist = { onToggleWatchlist(movie) },
+                        palette = NeonPalettes.GoldTop10,
+                        phaseOffset = (index * 47f) % 360f,
+                        dualBeam = index < 3
                     )
                 }
             }
@@ -625,28 +742,26 @@ private fun Top10Row(
 private fun StandardMovieRow(
     title: String,
     movies: List<MovieItem>,
+    palette: NeonBeamPalette,
+    accentColor: Color,
     watchlistKeys: Set<String>,
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
     Column(modifier = Modifier.padding(top = 14.dp)) {
-        Text(
-            text = title,
-            color = CineText,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+        SciFiSectionHeader(title = title, accentColor = accentColor)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            items(movies, key = { "$title-${it.uniqueKey}" }) { movie ->
+            itemsIndexed(movies, key = { _, it -> "$title-${it.uniqueKey}" }) { idx, movie ->
                 MoviePosterCard(
                     movie = movie,
                     isSaved = watchlistKeys.contains(movie.uniqueKey),
                     onClick = { onMovieClick(movie) },
-                    onToggleWatchlist = { onToggleWatchlist(movie) }
+                    onToggleWatchlist = { onToggleWatchlist(movie) },
+                    palette = palette,
+                    phaseOffset = (idx * 53f) % 360f
                 )
             }
         }
@@ -659,20 +774,27 @@ fun MoviePosterCard(
     isSaved: Boolean,
     onClick: () -> Unit,
     onToggleWatchlist: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    palette: NeonBeamPalette = NeonPalettes.CyberCyan,
+    phaseOffset: Float = 0f,
+    dualBeam: Boolean = false
 ) {
     val countdown = remember(movie.releaseDate) { movie.comingSoonCountdown() }
     Column(
         modifier = modifier
-            .width(126.dp)
+            .width(128.dp)
             .clickable(onClick = onClick)
     ) {
-        Box(
+        NeonBeamBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(CineSurface)
+                .aspectRatio(2f / 3f),
+            cornerRadius = 12.dp,
+            canalWidth = 2.dp,
+            palette = palette,
+            dualBeam = dualBeam,
+            phaseOffset = phaseOffset,
+            innerBackground = CineSurface
         ) {
             AsyncImage(
                 model = movie.posterUrl,
@@ -683,23 +805,25 @@ fun MoviePosterCard(
             // Top-left Rating or Coming Soon Countdown
             if (countdown.isNotEmpty()) {
                 Surface(
-                    color = Color(0xDD0C1826),
+                    color = Color(0xE0071224),
                     shape = RoundedCornerShape(5.dp),
+                    border = BorderStroke(0.8.dp, CineCyan.copy(alpha = 0.7f)),
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                 ) {
-                    Text(countdown, color = CineCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text(countdown, color = CineCyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             } else if (movie.imdbRating != null) {
                 Surface(
-                    color = Color(0xBF000000),
+                    color = Color(0xD6060913),
                     shape = RoundedCornerShape(5.dp),
+                    border = BorderStroke(0.7.dp, CineGold.copy(alpha = 0.55f)),
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                 ) {
                     Text(
                         text = "★ ${String.format("%.1f", movie.imdbRating)}",
                         color = CineGold,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -712,14 +836,15 @@ fun MoviePosterCard(
                     .padding(6.dp)
                     .size(26.dp)
                     .clip(CircleShape)
-                    .background(if (isSaved) CineGold else Color(0xAA121212))
+                    .background(if (isSaved) CineGold else Color(0xCC060913))
+                    .border(0.8.dp, if (isSaved) CineGold else CineCyan.copy(alpha = 0.5f), CircleShape)
                     .clickable(onClick = onToggleWatchlist),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                     contentDescription = "Save",
-                    tint = if (isSaved) CineBg else Color.White,
+                    tint = if (isSaved) CineBg else CineCyan,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -727,15 +852,16 @@ fun MoviePosterCard(
             // Bottom OTT Provider chip
             if (movie.primaryProvider.isNotBlank()) {
                 Surface(
-                    color = Color(0xCC000000),
+                    color = Color(0xDD060913),
                     shape = RoundedCornerShape(99.dp),
+                    border = BorderStroke(0.7.dp, CineCyan.copy(alpha = 0.45f)),
                     modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                 ) {
                     Text(
                         text = movie.primaryProvider,
-                        color = Color.White,
+                        color = CineText,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -748,7 +874,7 @@ fun MoviePosterCard(
             text = movie.title,
             color = CineText,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -770,13 +896,7 @@ private fun FreeMoviesRow(
     if (movies.isEmpty()) return
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
-        Text(
-            text = title,
-            color = CineText,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
+        SciFiSectionHeader(title = title, accentColor = CineGreen)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -786,13 +906,14 @@ private fun FreeMoviesRow(
                 Surface(
                     onClick = { onSelectLang(lang) },
                     shape = RoundedCornerShape(99.dp),
-                    color = if (active) CineCrimson else CineSurface2
+                    color = if (active) CineGreen.copy(alpha = 0.25f) else CineSurface,
+                    border = BorderStroke(1.dp, if (active) CineMint else Color(0x2810B981))
                 ) {
                     Text(
                         text = lang,
                         color = if (active) Color.White else CineMuted,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
@@ -803,18 +924,21 @@ private fun FreeMoviesRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(shown, key = { it.youtubeVideoId }) { fm ->
+            itemsIndexed(shown, key = { _, it -> it.youtubeVideoId }) { idx, fm ->
                 Column(
                     modifier = Modifier
-                        .width(220.dp)
+                        .width(224.dp)
                         .clickable { onFreeClick(fm) }
                 ) {
-                    Box(
+                    NeonBeamBox(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(CineSurface)
+                            .aspectRatio(16f / 9f),
+                        cornerRadius = 12.dp,
+                        canalWidth = 2.dp,
+                        palette = NeonPalettes.EmeraldFree,
+                        phaseOffset = (idx * 61f) % 360f,
+                        innerBackground = CineSurface
                     ) {
                         AsyncImage(
                             model = fm.thumbnailUrl,
@@ -823,25 +947,29 @@ private fun FreeMoviesRow(
                             modifier = Modifier.fillMaxSize()
                         )
                         Surface(
-                            color = CineGreen,
-                            shape = RoundedCornerShape(4.dp),
+                            color = Color(0xE006281E),
+                            shape = RoundedCornerShape(5.dp),
+                            border = BorderStroke(1.dp, CineMint),
                             modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
                         ) {
-                            Text("FREE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                            Text("FREE", color = CineMint, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                         }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .size(40.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
-                                .background(CineCrimson.copy(alpha = 0.9f)),
+                                .background(
+                                    Brush.linearGradient(listOf(CineGreen, CineCyan))
+                                )
+                                .border(1.2.dp, Color.White, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Watch", tint = Color.White)
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Watch", tint = CineBg)
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(fm.title, color = CineText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(fm.title, color = CineText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${fm.language} • ${fm.channelName}", color = CineMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
