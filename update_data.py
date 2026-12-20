@@ -860,7 +860,11 @@ def build_category_plan(today_str, tomorrow_str):
         ("ott_hotstar", OTT_PROVIDER_IDS["hotstar"]),
         ("ott_zee5", OTT_PROVIDER_IDS["zee5"])
     ):
-        plan.append((cat, "/discover/movie", {**popular, **ott_in, "with_watch_providers": str(pid)}, "movie", 18))
+        movie_params = {**popular, **ott_in, "with_watch_providers": str(pid)}
+        if cat == "ott_zee5":
+            # Zee5 global English results are mostly Rent/Buy; Indian languages return real Zee5 subscription hits
+            movie_params["with_original_language"] = "hi|ta|te|ml|kn|mr|bn"
+        plan.append((cat, "/discover/movie", movie_params, "movie", 18))
         plan.append((cat, "/discover/tv", {**popular, **ott_in, "with_watch_providers": str(pid)}, "tv", 14))
     return plan
 
