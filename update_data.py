@@ -294,12 +294,18 @@ def get_item_enrichment(tmdb_id, media_type, vote_average=None):
             imdb_id = (d.get("external_ids") or {}).get("imdb_id") or d.get("imdb_id")
             in_data = ((d.get("watch/providers") or {}).get("results") or {}).get("IN")
             prov_all, prov_free = _pick_providers(in_data)
+            flatrate_ids = {
+                int(p["provider_id"])
+                for p in ((in_data or {}).get("flatrate") or [])
+                if p.get("provider_id") is not None
+            }
             cached_rating = _CACHED_RATINGS.get(key)
             rating_val = cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average or d.get("vote_average"))
             cast_json, director = _extract_credits(d, media_type)
             info = {
                 "watch_provider": prov_all,
                 "free_ads_provider": prov_free,
+                "flatrate_ids": flatrate_ids,
                 "trailer": _pick_trailer((d.get("videos") or {}).get("results", [])),
                 "genres": ", ".join(g["name"] for g in d.get("genres", []) if "name" in g),
                 "imdb_rating": rating_val,
@@ -515,8 +521,30 @@ def _tmdb_list(endpoint, params):
         logger.error(f"Error querying TMDb list {endpoint}: {e}")
         return []
 
-def _store_candidates(category, candidates):
+_STRICT_OTT_FLATRATE_IDS = {
+    "ott_netflix": {8},
+    "ott_prime": {119, 2100},
+    "ott_hotstar": {122, 2336},
+    "ott_zee5": {232},
+}
+
+
+def _store_candidates(category, candidates, limit=None):
     _prefetch_enrichment(candidates)
+    required_ids = _STRICT_OTT_FLATRATE_IDS.get(category)
+    if required_ids:
+        verified = []
+        for raw, m_type in candidates:
+            info = _ENRICH_CACHE.get((m_type, raw.get("id"))) or {}
+            flat_ids = info.get("flatrate_ids")
+            # Reject TMDb /discover Rent/Buy leaks (e.g., Zee5 rent-only titles) when flatrate_ids was fetched
+            if flat_ids is not None and not (flat_ids & required_ids):
+                continue
+            verified.append((raw, m_type))
+        if verified:
+            candidates = verified
+    if limit is not None:
+        candidates = candidates[:limit]
     stored = [
         parse_tmdb_item(raw, category, media_type=m_type, rank=idx)
         for idx, (raw, m_type) in enumerate(candidates, start=1)
@@ -531,6 +559,8 @@ def fetch_category_from_tmdb(category, endpoint, params, media_type="movie", max
     
     today_str = datetime.now().strftime("%Y-%m-%d")
     items = []
+    # Over-fetch raw candidates for strict OTT rows so rejecting Rent/Buy leaks still yields full rows
+    raw_cap = max_items * 2 if category in _STRICT_OTT_FLATRATE_IDS else max_items
     try:
         candidates = []
         for page in range(1, 6):  # Multi-page fetch to guarantee 20+ titles (e.g. Hotstar, MX Player, etc.)
@@ -551,11 +581,11 @@ def fetch_category_from_tmdb(category, endpoint, params, media_type="movie", max
                 
                 if not any(c[0].get("id") == raw.get("id") and c[1] == m_type for c in candidates):
                     candidates.append((raw, m_type))
-                if len(candidates) >= max_items:
+                if len(candidates) >= raw_cap:
                     break
-            if len(candidates) >= max_items:
+            if len(candidates) >= raw_cap:
                 break
-        items = _store_candidates(category, candidates[:max_items])
+        items = _store_candidates(category, candidates, limit=max_items)
         logger.info(f"Successfully fetched and upserted {len(items)} items for category: {category}")
     except Exception as e:
         logger.error(f"Error fetching from TMDb {endpoint}: {e}")
