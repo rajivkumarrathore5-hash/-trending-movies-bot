@@ -1256,6 +1256,26 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // --- Smart Android Mobile App Banner (Android browsers only, dismissible) ---
+    const androidBanner = $("android-app-banner");
+    const androidBannerClose = $("android-banner-close");
+    const ANDROID_BANNER_KEY = "cinepulse_android_banner_dismissed_v1";
+    if (androidBanner) {
+        const isAndroid = /Android/i.test(navigator.userAgent || "");
+        const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+        let dismissed = false;
+        try { dismissed = localStorage.getItem(ANDROID_BANNER_KEY) === "1"; } catch {}
+        if (isAndroid && !isStandalone && !dismissed) {
+            setTimeout(() => { androidBanner.style.display = "flex"; }, 1800);
+        }
+        if (androidBannerClose) {
+            androidBannerClose.addEventListener("click", () => {
+                androidBanner.style.display = "none";
+                try { localStorage.setItem(ANDROID_BANNER_KEY, "1"); } catch {}
+            });
+        }
+    }
+
     // --- Init ---
     try {
         appData = hydratePayload(JSON.parse($("initial-data").textContent));

@@ -76,6 +76,13 @@
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="nav-dropdown-menu" id="nav-more-menu" role="menu">
+                        <a href="/app" class="nav-dropdown-item" role="menuitem">
+                            <span class="dropdown-icon android-icon"><i class="fa-brands fa-android"></i></span>
+                            <span>
+                                <strong>CinePulse Android App</strong>
+                                <small>Sci-Fi Neon UI &bull; Free 1.5 MB App</small>
+                            </span>
+                        </a>
                         <button type="button" class="nav-dropdown-item" id="btn-install-pwa" role="menuitem" style="display:none;">
                             <span class="dropdown-icon pwa-icon"><i class="fa-solid fa-mobile-screen-button"></i></span>
                             <span>
@@ -116,6 +123,10 @@
                     <button class="clear-search-btn" id="clear-search-btn" aria-label="Clear search" style="display:none;"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 {% if is_demo_mode %}<span class="demo-badge" title="Add TMDB_API_KEY in config.py for live data">Demo</span>{% endif %}
+                <a href="/app" class="get-app-nav-btn" title="Download CinePulse Android App">
+                    <i class="fa-brands fa-android"></i>
+                    <span class="get-app-label">Get App</span>
+                </a>
                 <button type="button" class="watchlist-nav-btn" id="btn-watchlist-nav" title="View your saved Watchlist">
                     <i class="fa-solid fa-bookmark"></i>
                     <span class="wl-label">My List</span>
@@ -512,6 +523,8 @@
                     <span class="dot-sep">&bull;</span>
                     <a href="https://class-desk-steel.vercel.app" target="_blank" rel="noopener"><i class="fa-solid fa-graduation-cap"></i> ClassDesk</a>
                     <span class="dot-sep">&bull;</span>
+                    <a href="/app"><i class="fa-brands fa-android"></i> Android App</a>
+                    <span class="dot-sep">&bull;</span>
                     <a href="/privacy-policy"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</a>
                 </div>
             </div>
@@ -521,6 +534,21 @@
             </div>
         </div>
     </footer>
+
+    <!-- Smart Android-only App Promo Strip (dismissible, hidden on Desktop/iOS) -->
+    <div class="android-app-banner" id="android-app-banner" role="region" aria-label="Download CinePulse Android App" style="display:none;">
+        <div class="android-banner-left">
+            <span class="android-banner-icon"><i class="fa-brands fa-android"></i></span>
+            <div class="android-banner-text">
+                <strong>CinePulse Android App</strong>
+                <span>Sci-Fi Neon UI &bull; Faster &amp; Offline Watchlist</span>
+            </div>
+        </div>
+        <div class="android-banner-actions">
+            <a href="/app" class="android-banner-cta">Get App</a>
+            <button type="button" class="android-banner-close" id="android-banner-close" aria-label="Dismiss">&times;</button>
+        </div>
+    </div>
 
     <div class="toast-msg" id="toast-msg" role="status" aria-live="polite"></div>
 

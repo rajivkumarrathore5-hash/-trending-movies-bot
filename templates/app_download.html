@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download CinePulse Android App (Sci-Fi Neon Edition) | India OTT Guide</title>
+    <meta name="description" content="Download the official CinePulse Android App ({{ apk_size_mb }} MB). Discover India's Top 10 OTT movies, Netflix, Prime Video, JioHotstar web series &amp; free movies in a sleek Sci-Fi Neon UI.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#060913">
+    <link rel="canonical" href="{{ site_url }}/app">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="manifest" href="/manifest.json">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CinePulse">
+    <meta property="og:title" content="Download CinePulse Android App — Sci-Fi Neon Edition">
+    <meta property="og:description" content="Ultra-fast {{ apk_size_mb }} MB native Android app for India's Top 10 OTT movies, web series &amp; free full movies. Zero login, 100% free.">
+    <meta property="og:url" content="{{ site_url }}/app">
+
+    <script type="application/ld+json">{{ json_ld_str | safe }}</script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body.app-dl-body {
+            background:
+                radial-gradient(circle at 12% 10%, rgba(139, 92, 246, 0.16), transparent 46%),
+                radial-gradient(circle at 88% 22%, rgba(6, 182, 212, 0.16), transparent 46%),
+                radial-gradient(circle at 75% 88%, rgba(255, 30, 86, 0.10), transparent 44%),
+                #060913;
+            min-height: 100vh;
+            color: #f1f5f9;
+        }
+        .app-dl-main {
+            max-width: 980px;
+            margin: 34px auto 72px;
+            padding: 0 20px;
+        }
+        .neon-hero-shell {
+            position: relative;
+            border-radius: 22px;
+            padding: 3px;
+            overflow: hidden;
+            background: #141e33;
+            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), 0 0 36px rgba(6, 182, 212, 0.16);
+        }
+        .neon-hero-shell::before {
+            content: "";
+            position: absolute;
+            top: -100%;
+            left: -100%;
+            width: 300%;
+            height: 300%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                transparent 85deg,
+                #06b6d4 130deg,
+                #00e5ff 165deg,
+                #ffffff 177deg,
+                transparent 180deg,
+                transparent 265deg,
+                #8b5cf6 310deg,
+                #ff1e56 345deg,
+                #ffffff 357deg,
+                transparent 360deg
+            );
+            animation: appBeamSpin 3.6s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes appBeamSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .neon-hero-inner {
+            position: relative;
+            z-index: 2;
+            background: linear-gradient(155deg, #0d1322 0%, #090e1a 100%);
+            border-radius: 19px;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            padding: 34px 30px;
+            display: grid;
+            grid-template-columns: 1.3fr 0.9fr;
+            gap: 28px;
+            align-items: center;
+        }
+        @media (max-width: 760px) {
+            .neon-hero-inner {
+                grid-template-columns: 1fr;
+                padding: 24px 18px;
+            }
+        }
+        .app-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 12px;
+            border-radius: 99px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #00e5ff;
+            background: rgba(0, 229, 255, 0.10);
+            border: 1px solid rgba(0, 229, 255, 0.45);
+            margin-bottom: 14px;
+        }
+        .app-dl-title {
+            font-family: "Poppins", sans-serif;
+            font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+            font-weight: 900;
+            line-height: 1.15;
+            margin: 0 0 12px;
+            color: #ffffff;
+        }
+        .app-dl-title span {
+            background: linear-gradient(90deg, #00e5ff, #8b5cf6, #ff1e56);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .app-dl-lead {
+            color: #cbd5e1;
+            font-size: 0.98rem;
+            line-height: 1.65;
+            margin: 0 0 22px;
+        }
+        .app-cta-stack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .btn-neon-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-family: "Poppins", sans-serif;
+            font-weight: 800;
+            font-size: 0.96rem;
+            color: #ffffff;
+            text-decoration: none;
+            background: linear-gradient(135deg, #0284c7 0%, #06b6d4 45%, #8b5cf6 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            box-shadow: 0 0 26px rgba(6, 182, 212, 0.45);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .btn-neon-download:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 34px rgba(0, 229, 255, 0.65);
+        }
+        .btn-play-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-family: "Poppins", sans-serif;
+            font-weight: 800;
+            font-size: 0.96rem;
+            color: #ffffff;
+            text-decoration: none;
+            background: linear-gradient(135deg, #059669 0%, #10b981 50%, #06b6d4 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            box-shadow: 0 0 24px rgba(16, 185, 129, 0.45);
+        }
+        .btn-play-soon {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #94a3b8;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px dashed rgba(148, 163, 184, 0.35);
+            cursor: default;
+        }
+        .app-trust-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+        .app-trust-row span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .app-trust-row i {
+            color: #10b981;
+        }
+        .phone-preview-card {
+            background: radial-gradient(circle at top, rgba(0, 229, 255, 0.16), rgba(13, 19, 34, 0.96) 68%);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 22px;
+            padding: 22px;
+            text-align: center;
+        }
+        .phone-app-icon {
+            width: 82px;
+            height: 82px;
+            margin: 0 auto 14px;
+            border-radius: 20px;
+            background: #060913;
+            border: 2px solid #00e5ff;
+            box-shadow: 0 0 24px rgba(0, 229, 255, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #ff1e56;
+        }
+        .phone-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+            text-align: left;
+        }
+        .phone-meta-pill {
+            background: rgba(6, 9, 19, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .phone-meta-pill small {
+            display: block;
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .phone-meta-pill strong {
+            font-size: 0.9rem;
+            color: #f8fafc;
+        }
+        .app-section-title {
+            font-family: "Poppins", sans-serif;
+            font-size: 1.25rem;
+            font-weight: 800;
+            margin: 34px 0 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .app-section-title::before {
+            content: "";
+            width: 4px;
+            height: 20px;
+            border-radius: 99px;
+            background: linear-gradient(180deg, #ffffff, #00e5ff);
+        }
+        .app-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 14px;
+        }
+        .cyber-info-card {
+            background: rgba(13, 19, 34, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            border-radius: 14px;
+            padding: 18px;
+        }
+        .cyber-info-card h3 {
+            margin: 0 0 6px;
+            font-size: 0.98rem;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .cyber-info-card h3 i {
+            color: #00e5ff;
+        }
+        .cyber-info-card p {
+            margin: 0;
+            font-size: 0.86rem;
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+        .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 99px;
+            background: rgba(0, 229, 255, 0.16);
+            border: 1px solid #00e5ff;
+            color: #00e5ff;
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body class="app-dl-body">
+    <header class="navbar scrolled">
+        <div class="nav-inner">
+            <a class="brand" href="/">CINE<span>PULSE</span></a>
+            <div class="nav-actions">
+                <a href="/" class="btn btn-secondary btn-sm"><i class="fa-solid fa-arrow-left"></i> Back to Browse</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-dl-main">
+        <section class="neon-hero-shell">
+            <div class="neon-hero-inner">
+                <div>
+                    <div class="app-eyebrow">
+                        <i class="fa-brands fa-android"></i>
+                        <span>Official Native Android App &bull; v{{ app_version }}</span>
+                    </div>
+                    <h1 class="app-dl-title">CinePulse <span>Sci-Fi Neon</span> for Android</h1>
+                    <p class="app-dl-lead">
+                        Discover India&rsquo;s Top 10 OTT movies, Netflix, Prime Video, JioHotstar &amp; Zee5 web series, plus legal free full movies &mdash; built in native Kotlin &amp; Jetpack Compose with animated neon laser borders.
+                    </p>
+
+                    <div class="app-cta-stack">
+                        {% if play_store_url %}
+                        <a href="{{ play_store_url }}" target="_blank" rel="noopener noreferrer" class="btn-play-live">
+                            <i class="fa-brands fa-google-play"></i>
+                            <span>Get it on Google Play</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.8em;"></i>
+                        </a>
+                        {% if apk_available %}
+                        <a href="/download/android-app?direct=1" class="btn btn-secondary">
+                            <i class="fa-solid fa-download"></i> Direct APK ({{ apk_size_mb }} MB)
+                        </a>
+                        {% endif %}
+                        {% else %}
+                        <a href="/download/android-app" class="btn-neon-download">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download Official APK ({{ apk_size_mb }} MB)</span>
+                        </a>
+                        <span class="btn-play-soon" title="Play Store listing is currently under review">
+                            <i class="fa-brands fa-google-play"></i>
+                            <span>Google Play &bull; Coming Soon</span>
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="app-trust-row">
+                        <span><i class="fa-solid fa-shield-check"></i> Official Signed Release</span>
+                        <span><i class="fa-solid fa-bolt"></i> Only {{ apk_size_mb }} MB</span>
+                        <span><i class="fa-solid fa-user-shield"></i> Zero Login &bull; Zero Tracking</span>
+                        <span><i class="fa-solid fa-indian-rupee-sign"></i> 100% Free</span>
+                    </div>
+                </div>
+
+                <div class="phone-preview-card">
+                    <div class="phone-app-icon">
+                        <i class="fa-solid fa-play"></i>
+                    </div>
+                    <h2 style="margin:0 0 4px;font-size:1.15rem;color:#fff;">CinePulse Android</h2>
+                    <p style="margin:0;font-size:0.82rem;color:#00e5ff;font-weight:600;">in.cinepulse.app &bull; Sci-Fi Neon Edition</p>
+                    <div class="phone-meta-grid">
+                        <div class="phone-meta-pill">
+                            <small>Version</small>
+                            <strong>v{{ app_version }}</strong>
+                        </div>
+                        <div class="phone-meta-pill">
+                            <small>App Size</small>
+                            <strong>{{ apk_size_mb }} MB</strong>
+                        </div>
+                        <div class="phone-meta-pill">
+                            <small>Requires</small>
+                            <strong>Android 7.0+</strong>
+                        </div>
+                        <div class="phone-meta-pill">
+                            <small>Privacy</small>
+                            <strong>No Login Needed</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <h2 class="app-section-title">Why Users Love the Android App</h2>
+        <div class="app-grid-3">
+            <div class="cyber-info-card">
+                <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Sci-Fi Neon Interface</h3>
+                <p>Ultra-smooth 60fps running neon laser borders around Spotlight, Top 10, Search &amp; OTT cards.</p>
+            </div>
+            <div class="cyber-info-card">
+                <h3><i class="fa-solid fa-globe"></i> Live Global + India OTT Search</h3>
+                <p>Instantly search millions of movies, web series &amp; K-dramas with 1-tap links to Netflix, Prime, Hotstar &amp; BookMyShow.</p>
+            </div>
+            <div class="cyber-info-card">
+                <h3><i class="fa-solid fa-bookmark"></i> Offline Watchlist &amp; Surprise Me</h3>
+                <p>Save your weekend watchlist locally on your phone, share it on WhatsApp, or tap Surprise Me for tonight&rsquo;s pick.</p>
+            </div>
+        </div>
+
+        {% if not play_store_url %}
+        <h2 class="app-section-title">How to Install on Android (30 Seconds)</h2>
+        <div class="app-grid-3">
+            <div class="cyber-info-card">
+                <h3><span class="step-num">1</span> Download APK</h3>
+                <p>Tap <strong>Download Official APK</strong> above. The lightweight {{ apk_size_mb }} MB signed file downloads in 2 seconds.</p>
+            </div>
+            <div class="cyber-info-card">
+                <h3><span class="step-num">2</span> Tap Open &amp; Allow</h3>
+                <p>Open the downloaded <code>{{ apk_filename }}</code> file. If Android asks, toggle <em>&ldquo;Allow from this source&rdquo;</em> once.</p>
+            </div>
+            <div class="cyber-info-card">
+                <h3><span class="step-num">3</span> Tap Install &amp; Enjoy</h3>
+                <p>Tap <strong>Install</strong> and open <strong>CinePulse</strong>! Once our Google Play listing goes live, you&rsquo;ll also be able to update from Play Store.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="cyber-info-card" style="margin-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+                <h3 style="margin-bottom:4px;"><i class="fa-solid fa-mobile-screen"></i> Using iPhone or Desktop?</h3>
+                <p>CinePulse also works as an instant Home Screen Web App (PWA) &mdash; open <strong>cinepulse-in.vercel.app</strong> and tap <em>Add to Home Screen</em>.</p>
+            </div>
+            <a href="/privacy-policy" class="btn btn-secondary btn-sm"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-left">
+                <a class="brand" href="/">CINE<span>PULSE</span></a>
+                <p class="footer-subtext">Designed &amp; Developed by <strong>Rajiv Kumar</strong></p>
+            </div>
+            <div class="footer-right">
+                <p class="footer-copy">&copy; CinePulse. Powered by TMDb, OMDb &amp; YouTube API.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

@@ -10,6 +10,9 @@ from xml.sax.saxutils import escape as xml_escape
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory
 
 from config import (
+    ANDROID_APK_EXTERNAL_URL,
+    ANDROID_APK_FILENAME,
+    ANDROID_APP_VERSION,
     BING_SITE_VERIFICATION,
     COLLECTION_HUBS,
     ENABLE_BACKGROUND_SCHEDULER,
@@ -22,6 +25,7 @@ from config import (
     OTT_HUBS,
     OTT_SEARCH_URLS,
     PLACEHOLDER_POSTER_URL,
+    PLAY_STORE_URL,
     SITE_URL,
     TMDB_API_KEY,
     TRIGGER_SECRET_KEY,
@@ -651,6 +655,65 @@ def privacy_policy_page():
     return render_template("privacy.html", site_url=SITE_URL)
 
 
+def _get_local_apk_info():
+    dl_dir = os.path.join(app.static_folder, "downloads")
+    apk_path = os.path.join(dl_dir, ANDROID_APK_FILENAME)
+    exists = os.path.isfile(apk_path)
+    size_mb = f"{os.path.getsize(apk_path) / (1024 * 1024):.1f}" if exists else "1.5"
+    return dl_dir, apk_path, exists, size_mb
+
+
+@app.route("/app")
+@app.route("/android-app")
+def android_app_page():
+    """Dedicated SEO landing page to download CinePulse Android App (auto-switches to Play Store when PLAY_STORE_URL is set)."""
+    _, _, apk_available, apk_size_mb = _get_local_apk_info()
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "CinePulse — India OTT Movie & Web Series Guide",
+        "operatingSystem": "ANDROID",
+        "applicationCategory": "EntertainmentApplication",
+        "softwareVersion": ANDROID_APP_VERSION,
+        "url": f"{SITE_URL}/app",
+        "downloadUrl": PLAY_STORE_URL or f"{SITE_URL}/download/android-app",
+        "fileSize": f"{apk_size_mb}MB",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"},
+        "author": {"@type": "Person", "name": "Rajiv Kumar"},
+    }
+    return render_template(
+        "app_download.html",
+        site_url=SITE_URL,
+        app_version=ANDROID_APP_VERSION,
+        apk_filename=ANDROID_APK_FILENAME,
+        apk_size_mb=apk_size_mb,
+        apk_available=apk_available or bool(ANDROID_APK_EXTERNAL_URL),
+        play_store_url=PLAY_STORE_URL,
+        json_ld_str=json.dumps(schema, separators=(",", ":")).replace("</", "<\\/"),
+    )
+
+
+@app.route("/download/android-app")
+@app.route("/download/cinepulse-android.apk")
+def download_android_app():
+    """Smart download endpoint: redirects to Google Play when live (unless ?direct=1), otherwise serves official signed APK."""
+    force_direct = request.args.get("direct") == "1"
+    if PLAY_STORE_URL and not force_direct:
+        return redirect(PLAY_STORE_URL, code=302)
+    if ANDROID_APK_EXTERNAL_URL:
+        return redirect(ANDROID_APK_EXTERNAL_URL, code=302)
+    dl_dir, _, apk_available, _ = _get_local_apk_info()
+    if not apk_available:
+        abort(404)
+    return send_from_directory(
+        dl_dir,
+        ANDROID_APK_FILENAME,
+        mimetype="application/vnd.android.package-archive",
+        as_attachment=True,
+        download_name=ANDROID_APK_FILENAME,
+    )
+
+
 def _build_detail_faqs(item, media_label, year_str, providers, lang_name, cast_list, director, runtime_str):
     title = item["title"]
     faqs = []
@@ -943,6 +1006,8 @@ def sitemap_xml():
         (f"{SITE_URL}/movies", last_upd, "daily", "0.9"),
         (f"{SITE_URL}/tv-shows", last_upd, "daily", "0.9"),
         (f"{SITE_URL}/web-series", last_upd, "daily", "0.9"),
+        (f"{SITE_URL}/app", last_upd, "weekly", "0.85"),
+        (f"{SITE_URL}/privacy-policy", last_upd, "monthly", "0.4"),
     ]
     for hub in OTT_HUBS:
         urls.append((f"{SITE_URL}/ott/{hub['slug']}", last_upd, "daily", "0.85"))

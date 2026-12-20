@@ -56,6 +56,13 @@ BING_SITE_VERIFICATION = os.getenv("BING_SITE_VERIFICATION", "").strip()
 # Optional Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX)
 GA_MEASUREMENT_ID = os.getenv("GA_MEASUREMENT_ID", "").strip()
 
+# Official Android App Distribution
+# Set PLAY_STORE_URL in Vercel Env Vars once Google Play approves the app — all website CTAs switch automatically!
+ANDROID_APP_VERSION = os.getenv("ANDROID_APP_VERSION", "1.0.0").strip()
+ANDROID_APK_FILENAME = os.getenv("ANDROID_APK_FILENAME", "CinePulse-v1.0.0.apk").strip()
+PLAY_STORE_URL = os.getenv("PLAY_STORE_URL", "").strip()
+ANDROID_APK_EXTERNAL_URL = os.getenv("ANDROID_APK_EXTERNAL_URL", "").strip()
+
 # Keep background APScheduler disabled by default in WSGI (PythonAnywhere).
 # Use PythonAnywhere Scheduled Tasks or /trigger-update?key=... instead.
 # Set ENABLE_BACKGROUND_SCHEDULER=true for standalone local daemon mode.
