@@ -17,6 +17,11 @@
     <meta property="og:title" content="Download CinePulse Android App — Sci-Fi Neon Edition">
     <meta property="og:description" content="Ultra-fast {{ apk_size_mb }} MB native Android app for India's Top 10 OTT movies, web series &amp; free full movies. Zero login, 100% free.">
     <meta property="og:url" content="{{ site_url }}/app">
+    <meta property="og:image" content="{{ site_url }}/static/cinepulse_app_banner.png">
+    <meta property="og:image:width" content="1024">
+    <meta property="og:image:height" content="500">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ site_url }}/static/cinepulse_app_banner.png">
 
     <script type="application/ld+json">{{ json_ld_str | safe }}</script>
 
@@ -206,18 +211,23 @@
             text-align: center;
         }
         .phone-app-icon {
-            width: 82px;
-            height: 82px;
+            width: 96px;
+            height: 96px;
             margin: 0 auto 14px;
-            border-radius: 20px;
-            background: #060913;
+            border-radius: 22px;
+            overflow: hidden;
+            background: #050914;
             border: 2px solid #00e5ff;
-            box-shadow: 0 0 24px rgba(0, 229, 255, 0.4);
+            box-shadow: 0 0 28px rgba(0, 229, 255, 0.45);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 2rem;
-            color: #ff1e56;
+        }
+        .phone-app-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
         }
         .phone-meta-grid {
             display: grid;
@@ -359,7 +369,7 @@
 
                 <div class="phone-preview-card">
                     <div class="phone-app-icon">
-                        <i class="fa-solid fa-play"></i>
+                        <img src="{{ url_for('static', filename='cinepulse_app_icon.png') }}" alt="CinePulse Sci-Fi Neon App Icon">
                     </div>
                     <h2 style="margin:0 0 4px;font-size:1.15rem;color:#fff;">CinePulse Android</h2>
                     <p style="margin:0;font-size:0.82rem;color:#00e5ff;font-weight:600;">in.cinepulse.app &bull; Sci-Fi Neon Edition</p>
