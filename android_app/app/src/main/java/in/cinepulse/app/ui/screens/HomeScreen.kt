@@ -390,11 +390,20 @@ fun HomeScreen(
                             rowIndex % 3 == 1 -> CineViolet
                             else -> CineCrimson
                         }
+                        val platformOverride = when (row.key) {
+                            "ott_netflix" -> "Netflix"
+                            "ott_prime" -> "Amazon Prime Video"
+                            "ott_hotstar" -> "JioHotstar"
+                            "ott_zee5" -> "Zee5"
+                            "mx_player_movies", "mx_player_series" -> "Amazon MX Player"
+                            else -> ""
+                        }
                         StandardMovieRow(
                             title = row.title,
                             movies = movies,
                             palette = palette,
                             accentColor = accent,
+                            platformOverride = platformOverride,
                             watchlistKeys = watchlistKeys,
                             onMovieClick = onMovieClick,
                             onToggleWatchlist = onToggleWatchlist
@@ -744,6 +753,7 @@ private fun StandardMovieRow(
     movies: List<MovieItem>,
     palette: NeonBeamPalette,
     accentColor: Color,
+    platformOverride: String = "",
     watchlistKeys: Set<String>,
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
@@ -761,7 +771,8 @@ private fun StandardMovieRow(
                     onClick = { onMovieClick(movie) },
                     onToggleWatchlist = { onToggleWatchlist(movie) },
                     palette = palette,
-                    phaseOffset = (idx * 53f) % 360f
+                    phaseOffset = (idx * 53f) % 360f,
+                    platformOverride = platformOverride
                 )
             }
         }
@@ -777,7 +788,8 @@ fun MoviePosterCard(
     modifier: Modifier = Modifier,
     palette: NeonBeamPalette = NeonPalettes.CyberCyan,
     phaseOffset: Float = 0f,
-    dualBeam: Boolean = false
+    dualBeam: Boolean = false,
+    platformOverride: String = ""
 ) {
     val countdown = remember(movie.releaseDate) { movie.comingSoonCountdown() }
     Column(
@@ -850,7 +862,8 @@ fun MoviePosterCard(
             }
 
             // Bottom OTT Provider chip
-            if (movie.primaryProvider.isNotBlank()) {
+            val badgeProvider = platformOverride.ifBlank { movie.primaryProvider }
+            if (badgeProvider.isNotBlank()) {
                 Surface(
                     color = Color(0xDD060913),
                     shape = RoundedCornerShape(99.dp),
@@ -858,7 +871,7 @@ fun MoviePosterCard(
                     modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                 ) {
                     Text(
-                        text = movie.primaryProvider,
+                        text = badgeProvider,
                         color = CineText,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
