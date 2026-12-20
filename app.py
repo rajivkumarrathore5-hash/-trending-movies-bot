@@ -910,6 +910,12 @@ def pwa_service_worker():
     return send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
 
 
+@app.route("/google7a857f62a13244fe.html")
+def google_site_verification_file():
+    """Serve Google Search Console HTML ownership verification file at site root."""
+    return send_from_directory(app.static_folder, "google7a857f62a13244fe.html", mimetype="text/html")
+
+
 @app.route("/robots.txt")
 def robots_txt():
     lines = [
