@@ -1,6 +1,7 @@
 import requests
 import logging
 import html
+import json
 import re
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -197,18 +198,93 @@ def _pick_providers(in_data):
     all_providers = free_ads + [p for p in flatrate if p not in free_ads] + [p for p in rent_buy if p not in free_ads and p not in flatrate]
     return ", ".join(all_providers[:3]), ", ".join(free_ads[:3])
 
+def _extract_credits(d, media_type):
+    credits = d.get("credits") or {}
+    cast_raw = credits.get("cast") or []
+    cast_list = []
+    for person in cast_raw[:6]:
+        name = (person.get("name") or "").strip()
+        if not name:
+            continue
+        prof = person.get("profile_path")
+        cast_list.append({
+            "name": name,
+            "character": (person.get("character") or "").strip(),
+            "photo": f"https://image.tmdb.org/t/p/w185{prof}" if prof else "",
+        })
+
+    director = ""
+    if media_type == "tv":
+        creators = [c.get("name", "").strip() for c in (d.get("created_by") or []) if c.get("name")]
+        director = ", ".join(creators[:2])
+    if not director:
+        crew = credits.get("crew") or []
+        dirs = [c.get("name", "").strip() for c in crew if c.get("job") == "Director" and c.get("name")]
+        director = ", ".join(dirs[:2])
+    return json.dumps(cast_list, separators=(",", ":")) if cast_list else "", director
+
+
+def _extract_certification(d, media_type):
+    if media_type == "movie":
+        results = (d.get("release_dates") or {}).get("results") or []
+        for country in ("IN", "US"):
+            for entry in results:
+                if entry.get("iso_3166_1") == country:
+                    for rd in entry.get("release_dates") or []:
+                        cert = (rd.get("certification") or "").strip()
+                        if cert:
+                            return cert
+    else:
+        results = (d.get("content_ratings") or {}).get("results") or []
+        for country in ("IN", "US"):
+            for entry in results:
+                if entry.get("iso_3166_1") == country:
+                    cert = (entry.get("rating") or "").strip()
+                    if cert:
+                        return cert
+    return ""
+
+
+def _extract_runtime(d, media_type):
+    if media_type == "movie":
+        rt = d.get("runtime")
+        return int(rt) if isinstance(rt, (int, float)) and rt > 0 else None
+    ep_rts = d.get("episode_run_time") or []
+    if ep_rts and isinstance(ep_rts[0], (int, float)) and ep_rts[0] > 0:
+        return int(ep_rts[0])
+    last_ep = (d.get("last_episode_to_air") or {}).get("runtime")
+    return int(last_ep) if isinstance(last_ep, (int, float)) and last_ep > 0 else None
+
+
+def _is_recent_theatrical(release_date_str):
+    raw = (release_date_str or "").strip()
+    if len(raw) < 10:
+        return False
+    try:
+        dt = datetime.strptime(raw[:10], "%Y-%m-%d")
+        delta = (datetime.now() - dt).days
+        return -7 <= delta <= 50
+    except ValueError:
+        return False
+
+
 def get_item_enrichment(tmdb_id, media_type, vote_average=None):
     key = (media_type, tmdb_id)
     if key in _ENRICH_CACHE:
         return _ENRICH_CACHE[key]
 
+    append_fields = (
+        "videos,external_ids,watch/providers,credits,content_ratings"
+        if media_type == "tv"
+        else "videos,external_ids,watch/providers,credits,release_dates"
+    )
     info = None
     try:
         resp = requests.get(
             f"{TMDB_BASE_URL}/{media_type}/{tmdb_id}",
             params={
                 "api_key": TMDB_API_KEY,
-                "append_to_response": "videos,external_ids,watch/providers",
+                "append_to_response": append_fields,
                 "include_video_language": "en,hi,null",
             },
             timeout=12,
@@ -219,13 +295,26 @@ def get_item_enrichment(tmdb_id, media_type, vote_average=None):
             in_data = ((d.get("watch/providers") or {}).get("results") or {}).get("IN")
             prov_all, prov_free = _pick_providers(in_data)
             cached_rating = _CACHED_RATINGS.get(key)
-            rating_val = cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average)
+            rating_val = cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average or d.get("vote_average"))
+            cast_json, director = _extract_credits(d, media_type)
             info = {
                 "watch_provider": prov_all,
                 "free_ads_provider": prov_free,
                 "trailer": _pick_trailer((d.get("videos") or {}).get("results", [])),
                 "genres": ", ".join(g["name"] for g in d.get("genres", []) if "name" in g),
                 "imdb_rating": rating_val,
+                "runtime": _extract_runtime(d, media_type),
+                "cast_json": cast_json,
+                "director": director,
+                "certification": _extract_certification(d, media_type),
+                "tagline": (d.get("tagline") or "").strip(),
+                "vote_count": int(d.get("vote_count") or 0) or None,
+                "title": d.get("title") or d.get("name") or "",
+                "overview": (d.get("overview") or "").strip(),
+                "poster_path": d.get("poster_path") or "",
+                "backdrop_path": d.get("backdrop_path") or "",
+                "release_date": d.get("release_date") or d.get("first_air_date") or "",
+                "original_language": (d.get("original_language") or "en").upper(),
             }
     except Exception as e:
         logger.debug(f"Enrichment failed for {media_type} {tmdb_id}: {e}")
@@ -239,9 +328,99 @@ def get_item_enrichment(tmdb_id, media_type, vote_average=None):
             "trailer": get_trailer_youtube_key(tmdb_id, media_type),
             "genres": "",
             "imdb_rating": cached_rating if cached_rating is not None else get_imdb_rating(imdb_id, vote_average),
+            "runtime": None,
+            "cast_json": "",
+            "director": "",
+            "certification": "",
+            "tagline": "",
+            "vote_count": None,
         }
     _ENRICH_CACHE[key] = info
     return info
+
+
+def fetch_live_tmdb_search(query, limit=12):
+    """Live TMDb multi-search fallback so ANY movie or web series in the world is searchable on CinePulse."""
+    q = (query or "").strip()
+    if not q or len(q) < 2 or not is_key_configured(TMDB_API_KEY):
+        return []
+    try:
+        resp = requests.get(
+            f"{TMDB_BASE_URL}/search/multi",
+            params={"api_key": TMDB_API_KEY, "query": q, "include_adult": "false", "page": 1},
+            timeout=6,
+        )
+        if resp.status_code != 200:
+            return []
+        results = []
+        for raw in resp.json().get("results", []):
+            m_type = raw.get("media_type")
+            if m_type not in ("movie", "tv"):
+                continue
+            poster_path = raw.get("poster_path")
+            backdrop_path = raw.get("backdrop_path")
+            genre_ids = raw.get("genre_ids") or []
+            genres = ", ".join(GENRE_MAP.get(gid, "") for gid in genre_ids if GENRE_MAP.get(gid))
+            rel = raw.get("release_date") or raw.get("first_air_date") or ""
+            vote_avg = raw.get("vote_average")
+            results.append({
+                "tmdb_id": raw.get("id"),
+                "media_type": m_type,
+                "title": raw.get("title") or raw.get("name") or "Untitled",
+                "poster_url": f"{TMDB_IMAGE_BASE_URL}{poster_path}" if poster_path else PLACEHOLDER_POSTER_URL,
+                "backdrop_url": f"{TMDB_BACKDROP_BASE_URL}{backdrop_path}" if backdrop_path else "",
+                "release_date": rel,
+                "imdb_rating": round(float(vote_avg), 1) if vote_avg and vote_avg > 0 else None,
+                "overview": raw.get("overview") or "No overview available.",
+                "genres": genres,
+                "language": (raw.get("original_language") or "en").upper(),
+                "trailer_youtube_key": "",
+                "watch_provider": "In Theatres" if (m_type == "movie" and _is_recent_theatrical(rel)) else "",
+                "vote_count": int(raw.get("vote_count") or 0) or None,
+                "is_live_search": True,
+            })
+            if len(results) >= limit:
+                break
+        return results
+    except Exception as e:
+        logger.debug(f"Live TMDb search failed for '{q}': {e}")
+        return []
+
+
+def fetch_live_tmdb_detail(media_type, tmdb_id):
+    """Fetch complete rich details live from TMDb for titles discovered via global search (not yet in SQLite)."""
+    if not is_key_configured(TMDB_API_KEY) or media_type not in ("movie", "tv") or not tmdb_id:
+        return None
+    info = get_item_enrichment(tmdb_id, media_type)
+    if not info or not info.get("title"):
+        return None
+    rel = info.get("release_date") or ""
+    watch_prov = info.get("watch_provider") or ""
+    if not watch_prov and media_type == "movie" and _is_recent_theatrical(rel):
+        watch_prov = "In Theatres"
+    poster_path = info.get("poster_path") or ""
+    backdrop_path = info.get("backdrop_path") or ""
+    return {
+        "tmdb_id": tmdb_id,
+        "media_type": media_type,
+        "title": info.get("title") or "Untitled",
+        "poster_url": f"{TMDB_IMAGE_BASE_URL}{poster_path}" if poster_path else PLACEHOLDER_POSTER_URL,
+        "backdrop_url": f"{TMDB_BACKDROP_BASE_URL}{backdrop_path}" if backdrop_path else "",
+        "release_date": rel,
+        "imdb_rating": info.get("imdb_rating"),
+        "overview": info.get("overview") or "No overview available.",
+        "genres": info.get("genres") or "",
+        "language": info.get("original_language") or "EN",
+        "trailer_youtube_key": info.get("trailer") or "",
+        "watch_provider": watch_prov,
+        "runtime": info.get("runtime"),
+        "cast_json": info.get("cast_json") or "",
+        "director": info.get("director") or "",
+        "certification": info.get("certification") or "",
+        "tagline": info.get("tagline") or "",
+        "vote_count": info.get("vote_count"),
+        "categories": [],
+    }
 
 def _prefetch_enrichment(candidates):
     todo = [(r.get("id"), t, r.get("vote_average")) for r, t in candidates if (t, r.get("id")) not in _ENRICH_CACHE]
@@ -294,6 +473,8 @@ def parse_tmdb_item(item, category, media_type="movie", rank=None):
         watch_provider = "Zee5"
     else:
         watch_provider = watch_prov
+        if not watch_provider and media_type == "movie" and _is_recent_theatrical(release_date):
+            watch_provider = "In Theatres"
     
     return {
         "tmdb_id": tmdb_id,
@@ -309,7 +490,13 @@ def parse_tmdb_item(item, category, media_type="movie", rank=None):
         "trailer_youtube_key": info.get("trailer", ""),
         "watch_provider": watch_provider,
         "category": category,
-        "rank_order": rank
+        "rank_order": rank,
+        "runtime": info.get("runtime"),
+        "cast_json": info.get("cast_json", ""),
+        "director": info.get("director", ""),
+        "certification": info.get("certification", ""),
+        "tagline": info.get("tagline", ""),
+        "vote_count": info.get("vote_count") or item.get("vote_count"),
     }
 
 def _tmdb_list(endpoint, params):

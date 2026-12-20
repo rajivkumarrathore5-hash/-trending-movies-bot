@@ -1,24 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ seo_title }}</title>
     <meta name="description" content="{{ seo_desc }}">
     <meta name="robots" content="index, follow, max-image-preview:large">
-    <meta name="theme-color" content="#121212">
+    <meta name="theme-color" content="#dc143c">
     <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="manifest" href="/manifest.json">
     {% if google_site_verification %}
     <meta name="google-site-verification" content="{{ google_site_verification }}">
+    {% endif %}
+    {% if bing_site_verification %}
+    <meta name="msvalidate.01" content="{{ bing_site_verification }}">
     {% endif %}
 
     <!-- Open Graph / WhatsApp / Facebook Rich Preview -->
     <meta property="og:type" content="{{ 'video.tv_show' if media_type == 'tv' else 'video.movie' }}">
+    <meta property="og:locale" content="en_IN">
     <meta property="og:site_name" content="CinePulse">
     <meta property="og:title" content="{{ seo_title }}">
     <meta property="og:description" content="{{ seo_desc }}">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="720">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
@@ -28,8 +37,19 @@
 
     <script type="application/ld+json">{{ json_ld_str | safe }}</script>
 
+    {% if ga_measurement_id %}
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', '{{ ga_measurement_id }}');
+    </script>
+    {% endif %}
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
@@ -70,12 +90,15 @@
                     </nav>
 
                     <h1 class="detail-title">{{ item.title }}</h1>
+                    {% if tagline %}<p class="detail-tagline">&ldquo;{{ tagline }}&rdquo;</p>{% endif %}
 
                     <div class="modal-badges detail-badges">
                         {% if item.imdb_rating %}
                         <span class="badge-imdb"><i class="fa-solid fa-star"></i> {{ "%.1f"|format(item.imdb_rating) }} IMDb</span>
                         {% endif %}
                         {% if year %}<span class="badge-year">{{ year }}</span>{% endif %}
+                        {% if runtime_str %}<span class="badge-year"><i class="fa-regular fa-clock"></i> {{ runtime_str }}</span>{% endif %}
+                        {% if certification %}<span class="badge-cert">{{ certification }}</span>{% endif %}
                         <span class="badge-lang">{{ lang_name }}</span>
                         <span class="badge-type">{{ media_label }}</span>
                     </div>
@@ -88,6 +111,10 @@
                     </div>
                     {% endif %}
 
+                    {% if director %}
+                    <p class="detail-director"><strong>{{ 'Created by' if media_type == 'tv' else 'Directed by' }}:</strong> {{ director }}</p>
+                    {% endif %}
+
                     <p class="detail-overview">{{ item.overview or 'No overview available.' }}</p>
 
                     <div class="detail-watch-box">
@@ -96,14 +123,14 @@
                         <div class="modal-provider-badges">
                             {% for p in provider_links %}
                             <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" class="badge-provider-large">
-                                <i class="fa-solid fa-play"></i>
-                                <span>Watch on {{ p.name }}</span>
+                                <i class="fa-solid {{ 'fa-ticket' if p.name == 'In Theatres' else 'fa-play' }}"></i>
+                                <span>{{ 'Book Tickets (BookMyShow)' if p.name == 'In Theatres' else 'Watch on ' ~ p.name }}</span>
                                 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.75em;opacity:0.7;"></i>
                             </a>
                             {% endfor %}
                         </div>
                         {% else %}
-                        <p class="detail-no-provider">Streaming provider details for India are being updated. Check trailer or search on your OTT app.</p>
+                        <p class="detail-no-provider">Streaming provider details for India are being updated. Check trailer or save to My List.</p>
                         {% endif %}
                     </div>
 
@@ -125,6 +152,27 @@
             </div>
         </section>
 
+        {% if cast_list %}
+        <section class="detail-section">
+            <h2 class="section-title">Top Cast — {{ item.title }}</h2>
+            <div class="cast-grid">
+                {% for person in cast_list %}
+                <div class="cast-card">
+                    {% if person.photo %}
+                    <img src="{{ person.photo }}" alt="{{ person.name }}" class="cast-photo" loading="lazy" width="120" height="120">
+                    {% else %}
+                    <div class="cast-photo cast-avatar-fallback">{{ person.name[:1] }}</div>
+                    {% endif %}
+                    <div class="cast-info">
+                        <strong class="cast-name">{{ person.name }}</strong>
+                        {% if person.character %}<span class="cast-role">{{ person.character }}</span>{% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         {% if item.trailer_youtube_key %}
         <section class="detail-section" id="trailer-section">
             <h2 class="section-title"><i class="fa-brands fa-youtube" style="color:var(--red);margin-right:8px;"></i>Official Trailer — {{ item.title }}</h2>
@@ -134,6 +182,20 @@
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowfullscreen
                         loading="lazy"></iframe>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if faqs %}
+        <section class="detail-section">
+            <h2 class="section-title">Frequently Asked Questions</h2>
+            <div class="faq-list">
+                {% for faq in faqs %}
+                <details class="faq-item" {% if loop.first %}open{% endif %}>
+                    <summary class="faq-question">{{ faq.q }}</summary>
+                    <p class="faq-answer">{{ faq.a }}</p>
+                </details>
+                {% endfor %}
             </div>
         </section>
         {% endif %}
@@ -231,5 +293,8 @@
         });
     })();
     </script>
+    {% if is_vercel %}
+    <script defer src="/_vercel/insights/script.js"></script>
+    {% endif %}
 </body>
 </html>

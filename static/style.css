@@ -891,3 +891,117 @@ img { display: block; max-width: 100%; }
     .detail-poster { max-width: 210px; margin: 0 auto; }
     .seo-directory { padding: 16px; }
 }
+
+/* ==========================================================================
+   V3 UPGRADES: Mood Picker, Shareable Watchlist, Cast & FAQ, Countdown Badges
+   ========================================================================== */
+.pwa-icon { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+
+.mood-pills-bar {
+    display: flex; align-items: center; gap: 7px; flex-wrap: nowrap;
+    overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+    padding: 0 var(--pad-x) 12px;
+}
+.mood-pills-bar::-webkit-scrollbar { display: none; }
+.mood-label {
+    flex: 0 0 auto; font-size: .78rem; font-weight: 700; color: var(--gold);
+    display: inline-flex; align-items: center; gap: 5px; margin-right: 2px;
+}
+.mood-pill {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cfcfd4; font-size: .77rem; font-weight: 600;
+    padding: 5px 12px; border-radius: 99px; transition: all .18s;
+}
+.mood-pill i { color: var(--gold); font-size: .76rem; }
+.mood-pill:hover { color: #fff; border-color: rgba(245, 197, 24, 0.45); background: rgba(245, 197, 24, 0.1); }
+.mood-pill.active { background: rgba(245, 197, 24, 0.2); border-color: var(--gold); color: #fff; }
+
+/* Coming Soon Countdown & Theatres Badge */
+.badge-countdown {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: #38bdf8; font-weight: 700; font-size: .74rem;
+    background: rgba(12, 24, 38, 0.86); border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 3px 8px; border-radius: 4px;
+}
+.badge-provider-card.badge-theatre i { color: var(--gold); }
+
+/* Shareable Watchlist Header Actions */
+.watchlist-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.watchlist-share-btn {
+    background: rgba(255, 255, 255, 0.07); border: 1px solid var(--border);
+    color: #e4e4e7; font-size: .78rem; font-weight: 600;
+    padding: 5px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px;
+    transition: all .18s;
+}
+.watchlist-share-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.watchlist-share-btn.wa {
+    background: rgba(37, 211, 102, 0.16); border-color: rgba(37, 211, 102, 0.42); color: #4ade80;
+}
+.watchlist-share-btn.wa:hover { background: #22c55e; border-color: #22c55e; color: #052e16; }
+
+/* Rich Modal & Detail Metadata (Certification, Tagline, Director, Cast, FAQ) */
+.badge-cert {
+    display: inline-flex; align-items: center;
+    border: 1px solid rgba(245, 197, 24, 0.45); color: var(--gold);
+    background: rgba(245, 197, 24, 0.08);
+    padding: 1px 8px; border-radius: 4px; font-size: .72rem; font-weight: 700;
+}
+.modal-tagline, .detail-tagline {
+    margin: 0 0 10px; font-style: italic; color: #b8b8c0; font-size: .9rem;
+}
+.modal-credits-line, .detail-director {
+    margin: 0 0 14px; font-size: .88rem; color: #d4d4d8;
+}
+.modal-credits-line strong, .detail-director strong { color: #fff; }
+.modal-cast-section { margin-bottom: 18px; }
+.modal-cast-section h3 { font-size: .95rem; margin-bottom: 10px; }
+.modal-cast-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.modal-cast-strip::-webkit-scrollbar { display: none; }
+.modal-cast-pill {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+    border-radius: 99px; padding: 5px 14px 5px 6px;
+}
+.modal-cast-pill img, .cast-mini-av {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+}
+.cast-mini-av {
+    display: grid; place-items: center; background: var(--surface-2); color: var(--gold); font-weight: 700; font-size: .85rem;
+}
+.modal-cast-pill strong { display: block; font-size: .8rem; color: #fff; line-height: 1.2; }
+.modal-cast-pill small { display: block; font-size: .7rem; color: var(--text-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Detail Page Cast Grid */
+.cast-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px;
+}
+.cast-card {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+}
+.cast-photo {
+    width: 82px; height: 82px; border-radius: 50%; object-fit: cover;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+}
+.cast-avatar-fallback {
+    display: grid; place-items: center; background: var(--surface-2);
+    color: var(--gold); font-family: var(--font-head); font-size: 1.6rem; font-weight: 800;
+}
+.cast-name { display: block; font-size: .86rem; color: #fff; }
+.cast-role { display: block; font-size: .74rem; color: var(--text-muted); margin-top: 2px; }
+
+/* Detail Page FAQ Accordion */
+.faq-list { display: flex; flex-direction: column; gap: 10px; max-width: 860px; }
+.faq-item {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+}
+.faq-question {
+    font-weight: 600; font-size: .94rem; color: #fff; cursor: pointer; list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.faq-question::-webkit-details-marker { display: none; }
+.faq-question::after { content: "+"; color: var(--gold); font-size: 1.15rem; font-weight: 700; }
+.faq-item[open] .faq-question::after { content: "−"; }
+.faq-answer { margin: 10px 0 2px; color: #cfcfd4; font-size: .88rem; line-height: 1.6; }

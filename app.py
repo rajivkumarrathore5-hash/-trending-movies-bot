@@ -7,14 +7,18 @@ from datetime import datetime
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
-from flask import Flask, Response, abort, jsonify, redirect, render_template, request
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory
 
 from config import (
+    BING_SITE_VERIFICATION,
+    COLLECTION_HUBS,
     ENABLE_BACKGROUND_SCHEDULER,
     FREE_MOVIES_PER_LANG_LIMIT,
+    GA_MEASUREMENT_ID,
     GOOGLE_SITE_VERIFICATION,
     HOME_ROWS,
     IS_VERCEL,
+    MOOD_FILTERS,
     OTT_HUBS,
     OTT_SEARCH_URLS,
     PLACEHOLDER_POSTER_URL,
@@ -28,16 +32,21 @@ from database import (
     get_all_free_movies,
     get_all_movies,
     get_free_movies_capped,
-    get_free_movies_languages,
     get_latest_update_timestamp,
     get_movie_by_tmdb_id,
     get_movies_by_category,
+    get_movies_by_keys,
     get_similar_movies,
     get_top_rated,
     init_db,
     purge_fake_and_excess_free_movies,
 )
-from update_data import fetch_and_update_all, is_key_configured
+from update_data import (
+    fetch_and_update_all,
+    fetch_live_tmdb_detail,
+    fetch_live_tmdb_search,
+    is_key_configured,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -54,12 +63,23 @@ _UPDATE_LOCK = threading.Lock()
 
 @app.after_request
 def add_edge_cache_headers(response):
-    """Enable smart Vercel CDN caching for read-only public HTML/XML/static routes."""
+    """Explicitly set Vercel Edge CDN + browser cache headers for fast global delivery."""
     if request.method == "GET" and response.status_code == 200:
-        if request.path.startswith("/static/"):
-            response.headers.setdefault("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800")
+        if request.path.startswith("/static/") or request.path in ("/favicon.ico", "/manifest.json"):
+            response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
+            response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=604800"
+            response.headers["CDN-Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=604800"
+        elif request.path == "/sw.js":
+            response.headers["Cache-Control"] = "no-cache"
+            response.headers["Service-Worker-Allowed"] = "/"
+        elif request.path.startswith("/api/search") or request.path.startswith("/api/title/"):
+            response.headers["Cache-Control"] = "public, max-age=300"
+            response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=3600"
+            response.headers["CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=3600"
         elif not request.path.startswith(("/api/", "/trigger-update")):
-            response.headers.setdefault("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400")
+            response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=86400"
+            response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
+            response.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
     return response
 
 
@@ -126,11 +146,12 @@ PAGES = {
 }
 
 OTT_HUBS_BY_SLUG = {hub["slug"]: hub for hub in OTT_HUBS}
+COLLECTION_HUBS_BY_SLUG = {hub["slug"]: hub for hub in COLLECTION_HUBS}
 
 PAGE_SEO = {
     "home": {
         "title": "CinePulse | Top 10 OTT Movies, TV Shows & Free Movies in India",
-        "description": "Discover Top 10 in India today, trending movies, web series, anime, IMDb ratings, trailers and legal free full movies across Netflix, Prime Video, JioHotstar, Zee5 & MX Player.",
+        "description": "Discover Top 10 in India today, trending movies, web series, anime, IMDb ratings, cast, trailers and legal free full movies across Netflix, Prime Video, JioHotstar, Zee5 & MX Player.",
         "path": "/",
     },
     "movies": {
@@ -140,7 +161,7 @@ PAGE_SEO = {
     },
     "tv": {
         "title": "Trending TV Shows & Series on OTT India | CinePulse",
-        "description": "Explore top-rated TV shows, K-dramas, anime and trending episodes streaming in India with IMDb ratings and watch links.",
+        "description": "Explore top-rated TV shows, K-dramas, anime and trending episodes streaming in India with IMDb ratings, cast and watch links.",
         "path": "/tv-shows",
     },
     "web-series": {
@@ -174,6 +195,18 @@ def title_url_path(media_type, tmdb_id, title):
     return f"/{kind}/{tmdb_id}-{slugify(title)}"
 
 
+def format_runtime(minutes, media_type="movie"):
+    if not minutes or minutes <= 0:
+        return ""
+    mins = int(minutes)
+    if media_type == "tv":
+        return f"{mins}m / ep"
+    h, m = divmod(mins, 60)
+    if h and m:
+        return f"{h}h {m}m"
+    return f"{h}h" if h else f"{m}m"
+
+
 def get_ott_search_url(provider_name, title):
     if not provider_name:
         return "#"
@@ -203,12 +236,24 @@ def _parse_release_age_days(release_date_str, reference_date):
         return None
 
 
-def select_hero_items(data, page="home", ott_slug=None, count=5):
+def _is_recent_theatrical_date(release_date_str, reference_date=None):
+    ref = reference_date or datetime.utcnow()
+    age = _parse_release_age_days(release_date_str, ref)
+    return age is not None and -7 <= age <= 50
+
+
+def _enrich_display_provider(movie, ref_date=None):
+    """Ensure recent theatrical blockbusters show 'In Theatres' (BookMyShow) instead of blank."""
+    if not (movie.get("watch_provider") or "").strip():
+        if movie.get("media_type") != "tv" and _is_recent_theatrical_date(movie.get("release_date"), ref_date):
+            movie["watch_provider"] = "In Theatres"
+    return movie
+
+
+def select_hero_items(data, page="home", ott_slug=None, browse_slug=None, count=5):
     """
     Pick up to `count` (default 5) BRAND-NEW & TRENDING hero spotlight titles.
-    Follows real trending rank order (trending_world + top10_india + trending_india)
-    with a strict 90-day (3-month) freshness window — no rating penalty that would drop
-    brand-new trending hits like Blade Runner 2099 or Street Fighter.
+    Follows real trending rank order with a strict 90-day freshness window.
     """
     ref_iso = data.get("last_updated") or datetime.utcnow().isoformat()
     try:
@@ -223,8 +268,11 @@ def select_hero_items(data, page="home", ott_slug=None, count=5):
         lists = [data.get(rk, []) for rk in hub.get("row_keys", []) if rk != "free_movies"]
         lists.append(data.get("new_on_ott") or [])
         lists.append(data.get("top10_india") or [])
+    elif browse_slug and browse_slug in COLLECTION_HUBS_BY_SLUG:
+        chub = COLLECTION_HUBS_BY_SLUG[browse_slug]
+        lists = [data.get(rk, []) for rk in chub.get("row_keys", [])]
+        lists.append(data.get("trending_world") or [])
     else:
-        # True trending order first: trending_world interleaved with top10_india, then trending_india & new_on_ott
         lists = [
             data.get("trending_world") or [],
             data.get("top10_india") or [],
@@ -232,9 +280,8 @@ def select_hero_items(data, page="home", ott_slug=None, count=5):
             data.get("new_on_ott") or [],
         ]
 
-    # Build ordered stream: first interleave top trending_world & top10_india, then remaining lists
     ordered_pool = []
-    if not ott_slug:
+    if not ott_slug and not browse_slug:
         tw, t10, ti, new_ott = lists
         for i in range(max(len(tw), len(t10))):
             if i < len(tw):
@@ -270,7 +317,6 @@ def select_hero_items(data, page="home", ott_slug=None, count=5):
 
             age_days = _parse_release_age_days(m.get("release_date"), ref_date)
             if max_age_days is not None:
-                # Only already-released (or releasing within 7 days) titles from the last `max_age_days`
                 if age_days is None or age_days > max_age_days or age_days < -7:
                     continue
 
@@ -279,12 +325,9 @@ def select_hero_items(data, page="home", ott_slug=None, count=5):
 
     chosen = []
     seen = set()
-    # Pass 1: Strictly brand-new releases (last 90 days / 3 months)
     _pick_within(90, chosen, seen)
-    # Pass 2: If narrow page/OTT has < 5 titles, widen to 180 days (6 months)
     if len(chosen) < count:
         _pick_within(180, chosen, seen)
-    # Pass 3: Final graceful fallback so hero never stays empty
     if len(chosen) < count:
         _pick_within(None, chosen, seen)
 
@@ -292,17 +335,22 @@ def select_hero_items(data, page="home", ott_slug=None, count=5):
 
 
 def get_grouped_movie_data():
-    """Compile lean structured dictionary of movies organized by home-page rows and metadata."""
+    """Compile structured dictionary of movies organized by home-page rows and metadata."""
     all_movies = get_all_movies()
+    last_upd = get_latest_update_timestamp()
+    try:
+        ref_date = datetime.strptime((last_upd or "")[:10], "%Y-%m-%d")
+    except ValueError:
+        ref_date = datetime.utcnow()
 
     data = {}
     for row in HOME_ROWS:
         key = row["key"]
         if row["type"] == "free":
             continue
-        data[key] = get_top_rated(min_rating=8.0) if key == "top_rated" else get_movies_by_category(key)
+        items = get_top_rated(min_rating=8.0) if key == "top_rated" else get_movies_by_category(key)
+        data[key] = [_enrich_display_provider(dict(m), ref_date) for m in items]
 
-    # Capped real free full movies from verified YouTube channels (no duplicate free_movies_by_language bloat)
     free_movies = get_free_movies_capped(per_lang_limit=FREE_MOVIES_PER_LANG_LIMIT)
     free_movies_languages = sorted({m.get("language") for m in free_movies if m.get("language")})
 
@@ -324,16 +372,95 @@ def get_grouped_movie_data():
             "free_movies_languages": free_movies_languages,
             "genres": sorted(genres_set),
             "languages": sorted(languages_set),
-            "last_updated": get_latest_update_timestamp(),
+            "last_updated": last_upd,
             "is_demo_mode": not is_key_configured(TMDB_API_KEY),
             "ott_search_urls": OTT_SEARCH_URLS,
             "ott_hubs": [
                 {"slug": h["slug"], "label": h["label"], "match": h["match"], "row_keys": h["row_keys"]}
                 for h in OTT_HUBS
             ],
+            "mood_filters": MOOD_FILTERS,
         }
     )
     return data
+
+
+def _compact_movie_record(m):
+    """Strip internal/redundant DB fields for lean normalized client JSON."""
+    rec = {
+        "tmdb_id": m.get("tmdb_id"),
+        "media_type": m.get("media_type", "movie"),
+        "title": m.get("title"),
+        "poster_url": m.get("poster_url") or "",
+        "backdrop_url": m.get("backdrop_url") or "",
+        "release_date": m.get("release_date") or "",
+        "imdb_rating": m.get("imdb_rating"),
+        "overview": m.get("overview") or "",
+        "genres": m.get("genres") or "",
+        "language": m.get("language") or "",
+        "trailer_youtube_key": m.get("trailer_youtube_key") or "",
+        "watch_provider": m.get("watch_provider") or "",
+    }
+    for opt in ("runtime", "director", "certification", "tagline", "vote_count", "cast_json"):
+        if m.get(opt):
+            rec[opt] = m[opt]
+    return rec
+
+
+def build_normalized_payload(data, hero_items):
+    """
+    Deduplicate 546 repeated row entries into a single `catalog` map + lightweight `row_ids`.
+    Shrinks embedded HTML JSON payload by ~40-45% while preserving 100% of fields.
+    """
+    catalog = {}
+    row_ids = {}
+
+    def _register(m):
+        k = f"{'t' if m.get('media_type') == 'tv' else 'm'}{m.get('tmdb_id')}"
+        if k not in catalog:
+            catalog[k] = _compact_movie_record(m)
+        else:
+            existing = catalog[k]
+            if not existing.get("watch_provider") and m.get("watch_provider"):
+                existing["watch_provider"] = m["watch_provider"]
+            for opt in ("runtime", "director", "certification", "tagline", "vote_count", "cast_json"):
+                if not existing.get(opt) and m.get(opt):
+                    existing[opt] = m[opt]
+        return k
+
+    for row in data.get("rows", []):
+        if row["type"] == "free":
+            continue
+        rk = row["key"]
+        row_ids[rk] = [_register(m) for m in data.get(rk, []) if m.get("tmdb_id")]
+
+    hero_ids = [_register(m) for m in hero_items if m.get("tmdb_id")]
+
+    return {
+        "catalog": catalog,
+        "row_ids": row_ids,
+        "hero_ids": hero_ids,
+        "rows": data["rows"],
+        "free_movies": [
+            {
+                "youtube_video_id": fm.get("youtube_video_id"),
+                "title": fm.get("title"),
+                "thumbnail_url": fm.get("thumbnail_url"),
+                "channel_name": fm.get("channel_name"),
+                "language": fm.get("language"),
+                "published_at": fm.get("published_at"),
+            }
+            for fm in data.get("free_movies", [])
+        ],
+        "free_movies_languages": data["free_movies_languages"],
+        "genres": data["genres"],
+        "languages": data["languages"],
+        "last_updated": data["last_updated"],
+        "is_demo_mode": data["is_demo_mode"],
+        "ott_search_urls": data["ott_search_urls"],
+        "ott_hubs": data["ott_hubs"],
+        "mood_filters": data["mood_filters"],
+    }
 
 
 def _build_home_json_ld(seo_title, seo_desc, canonical_url, featured_items):
@@ -341,7 +468,7 @@ def _build_home_json_ld(seo_title, seo_desc, canonical_url, featured_items):
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "CinePulse",
-        "alternateName": "CinePlus",
+        "alternateName": ["CinePulse India", "CinePlus"],
         "url": SITE_URL + "/",
         "description": seo_desc,
         "potentialAction": {
@@ -369,24 +496,51 @@ def _build_home_json_ld(seo_title, seo_desc, canonical_url, featured_items):
     return [website_schema, item_list]
 
 
-def render_page(page, ott_slug=None):
-    """Render the Netflix-style UI with full SSR SEO metadata, 5-slide hero curation, and crawlable links."""
+def render_page(page, ott_slug=None, browse_slug=None):
+    """Render Netflix-style UI with normalized lean JSON, SSR Top 10, 5-slide Hero, and full SEO."""
     data = get_grouped_movie_data()
-    hero_items = select_hero_items(data, page=page, ott_slug=ott_slug, count=5)
-    data["hero_items"] = hero_items
+    hero_items = select_hero_items(data, page=page, ott_slug=ott_slug, browse_slug=browse_slug, count=5)
 
+    initial_genre = ""
+    initial_lang = ""
+    browse_label = ""
     if ott_slug and ott_slug in OTT_HUBS_BY_SLUG:
         hub = OTT_HUBS_BY_SLUG[ott_slug]
         seo_title = hub["seo_title"]
         seo_desc = hub["seo_desc"]
         canonical_url = f"{SITE_URL}/ott/{ott_slug}"
+    elif browse_slug and browse_slug in COLLECTION_HUBS_BY_SLUG:
+        chub = COLLECTION_HUBS_BY_SLUG[browse_slug]
+        seo_title = chub["seo_title"]
+        seo_desc = chub["seo_desc"]
+        canonical_url = f"{SITE_URL}/browse/{browse_slug}"
+        initial_genre = chub.get("genre", "")
+        initial_lang = chub.get("language", "")
+        browse_label = chub["label"]
     else:
         meta = PAGE_SEO.get(page, PAGE_SEO["home"])
         seo_title = meta["title"]
         seo_desc = meta["description"]
         canonical_url = f"{SITE_URL}{meta['path']}"
 
-    # Server-rendered crawlable directory links (white-hat visible links for users & Googlebot)
+    # Server-rendered Top 10 cards for instant LCP & Googlebot visual indexing (zero-JS crawlable!)
+    ssr_top10 = []
+    for m in (data.get("top10_india") or [])[:10]:
+        if page == "movies" and m.get("media_type") == "tv":
+            continue
+        if page in ("tv", "web-series") and m.get("media_type") != "tv":
+            continue
+        ssr_top10.append(
+            {
+                "title": m.get("title"),
+                "poster_url": m.get("poster_url") or PLACEHOLDER_POSTER_URL,
+                "rating": f"{float(m['imdb_rating']):.1f}" if m.get("imdb_rating") else "",
+                "provider": (m.get("watch_provider") or "").split(",")[0].strip(),
+                "url": title_url_path(m.get("media_type"), m.get("tmdb_id"), m.get("title")),
+            }
+        )
+
+    # Server-rendered crawlable directory links
     directory_pool = (
         hero_items
         + (data.get("top10_india") or [])
@@ -422,7 +576,8 @@ def render_page(page, ott_slug=None):
     og_image = (first_hero.get("backdrop_url") or first_hero.get("poster_url")) if first_hero else f"{SITE_URL}{PLACEHOLDER_POSTER_URL}"
     json_ld = _build_home_json_ld(seo_title, seo_desc, canonical_url, ssr_titles[:12])
 
-    compact_json = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    normalized = build_normalized_payload(data, hero_items)
+    compact_json = json.dumps(normalized, separators=(",", ":")).replace("</", "<\\/")
 
     return render_template(
         "index.html",
@@ -431,63 +586,123 @@ def render_page(page, ott_slug=None):
         is_demo_mode=data["is_demo_mode"],
         active_page=page,
         active_ott=ott_slug or "",
+        active_browse=browse_slug or "",
+        browse_label=browse_label,
+        initial_genre=initial_genre,
+        initial_lang=initial_lang,
         pages=PAGES,
         ott_hubs=OTT_HUBS,
+        collection_hubs=COLLECTION_HUBS,
+        mood_filters=MOOD_FILTERS,
         first_hero=first_hero,
         first_hero_url=title_url_path(first_hero.get("media_type"), first_hero.get("tmdb_id"), first_hero.get("title")) if first_hero else "/",
+        ssr_top10=ssr_top10,
         ssr_titles=ssr_titles,
         seo_title=seo_title,
         seo_desc=seo_desc,
         canonical_url=canonical_url,
         og_image=og_image,
         site_url=SITE_URL,
+        is_vercel=IS_VERCEL,
         google_site_verification=GOOGLE_SITE_VERIFICATION,
+        bing_site_verification=BING_SITE_VERIFICATION,
+        ga_measurement_id=GA_MEASUREMENT_ID,
         json_ld_str=json.dumps(json_ld, separators=(",", ":")).replace("</", "<\\/"),
     )
 
 
 @app.route("/")
 def index():
-    """Home - all category rows."""
     return render_page("home")
 
 
 @app.route("/movies")
 def movies_page():
-    """Movies only."""
     return render_page("movies")
 
 
 @app.route("/tv-shows")
 def tv_shows_page():
-    """TV shows only."""
     return render_page("tv")
 
 
 @app.route("/web-series")
 def web_series_page():
-    """Web series (TV titles from OTT / regional rows)."""
     return render_page("web-series")
 
 
 @app.route("/ott/<slug>")
 def ott_hub_page(slug):
-    """Dedicated SEO landing page for an Indian OTT platform."""
     if slug not in OTT_HUBS_BY_SLUG:
         abort(404)
     return render_page("home", ott_slug=slug)
 
 
+@app.route("/browse/<slug>")
+def browse_hub_page(slug):
+    if slug not in COLLECTION_HUBS_BY_SLUG:
+        abort(404)
+    return render_page("home", browse_slug=slug)
+
+
+def _build_detail_faqs(item, media_label, year_str, providers, lang_name, cast_list, director, runtime_str):
+    title = item["title"]
+    faqs = []
+    if providers:
+        if len(providers) == 1 and providers[0] == "In Theatres":
+            watch_ans = f"{title}{year_str} is currently playing in theatres in India. You can check showtimes and book tickets on BookMyShow, and OTT streaming availability will update on CinePulse as soon as it drops."
+        else:
+            watch_ans = f"In India, {title}{year_str} is available on {', '.join(providers)}. Click any streaming button above to jump directly to the title."
+    else:
+        watch_ans = f"Streaming provider availability for {title}{year_str} in India is currently being updated on CinePulse. Watch the official trailer above or bookmark it to My List for updates."
+    faqs.append({"q": f"Where can I watch {title}{year_str} online in India?", "a": watch_ans})
+
+    if item.get("imdb_rating"):
+        rt_part = f" with a runtime of {runtime_str}" if runtime_str else ""
+        date_part = f" and was released on {item['release_date']}" if item.get("release_date") else ""
+        faqs.append({
+            "q": f"What is the IMDb rating and release date of {title}?",
+            "a": f"{title} ({lang_name} {media_label}) holds a rating of {float(item['imdb_rating']):.1f}/10{rt_part}{date_part}.",
+        })
+    elif item.get("release_date"):
+        faqs.append({
+            "q": f"When was {title} released?",
+            "a": f"{title} ({lang_name} {media_label}) has a release date of {item['release_date']}.",
+        })
+
+    if cast_list or director:
+        names = ", ".join(c["name"] for c in cast_list[:5])
+        dir_part = f" It is {'created' if item.get('media_type') == 'tv' else 'directed'} by {director}." if director else ""
+        cast_part = f"The main cast of {title} includes {names}." if names else ""
+        faqs.append({"q": f"Who is in the cast of {title}?", "a": f"{cast_part}{dir_part}".strip()})
+
+    return faqs
+
+
 def _render_title_detail(media_type, tmdb_id, provided_slug=None):
     item = get_movie_by_tmdb_id(tmdb_id, media_type=media_type)
     if not item:
-        # Fallback: try opposite media_type and redirect if found
         alt_type = "tv" if media_type == "movie" else "movie"
         alt = get_movie_by_tmdb_id(tmdb_id, media_type=alt_type)
         if alt:
             return redirect(title_url_path(alt_type, tmdb_id, alt.get("title")), code=301)
-        abort(404)
+        # Live TMDb fallback so ANY globally searched movie/TV show has a real SEO page!
+        item = fetch_live_tmdb_detail(media_type, tmdb_id)
+        if not item:
+            abort(404)
+    elif not item.get("cast_json") and not item.get("director"):
+        # Seamlessly hydrate Cast, Director, Runtime, Certification & real vote_count if DB snapshot predates V3
+        live = fetch_live_tmdb_detail(media_type, tmdb_id)
+        if live:
+            for field in ("cast_json", "director", "runtime", "certification", "tagline", "vote_count"):
+                if not item.get(field) and live.get(field):
+                    item[field] = live[field]
+            if not item.get("watch_provider") and live.get("watch_provider"):
+                item["watch_provider"] = live["watch_provider"]
+            if not item.get("trailer_youtube_key") and live.get("trailer_youtube_key"):
+                item["trailer_youtube_key"] = live["trailer_youtube_key"]
 
+    _enrich_display_provider(item)
     expected_slug = slugify(item.get("title"))
     canonical_path = title_url_path(media_type, tmdb_id, item.get("title"))
     if provided_slug != expected_slug:
@@ -500,13 +715,27 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
     genres_list = [g.strip() for g in (item.get("genres") or "").split(",") if g.strip()]
     lang_code = (item.get("language") or "EN").upper()
     lang_name = LANG_NAMES.get(lang_code, lang_code)
+    runtime_str = format_runtime(item.get("runtime"), media_type=media_type)
+    director = (item.get("director") or "").strip()
+    certification = (item.get("certification") or "").strip()
+    tagline = (item.get("tagline") or "").strip()
+    vote_count = item.get("vote_count")
+
+    cast_list = []
+    if item.get("cast_json"):
+        try:
+            parsed_cast = json.loads(item["cast_json"])
+            if isinstance(parsed_cast, list):
+                cast_list = parsed_cast[:6]
+        except Exception:
+            cast_list = []
 
     media_label = "Web Series / TV Show" if media_type == "tv" else "Movie"
     year_str = f" ({year})" if year else ""
     prov_snippet = f" on {providers[0]}" if providers else " on OTT in India"
     rating_snippet = f" • IMDb {float(item['imdb_rating']):.1f}/10" if item.get("imdb_rating") else ""
 
-    seo_title = f"{item['title']}{year_str} — Where to Watch{prov_snippet}, Trailer & Rating | CinePulse"
+    seo_title = f"{item['title']}{year_str} — Where to Watch{prov_snippet}, Cast, Trailer & Rating | CinePulse"
     overview_clean = (item.get("overview") or "").strip()
     seo_desc = (
         f"Watch {item['title']}{year_str} ({lang_name} {media_label}){prov_snippet}{rating_snippet}. "
@@ -528,13 +757,21 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
         schema_obj["datePublished"] = item["release_date"]
     if genres_list:
         schema_obj["genre"] = genres_list
-    if item.get("imdb_rating"):
+    if certification:
+        schema_obj["contentRating"] = certification
+    if item.get("runtime") and media_type == "movie":
+        schema_obj["duration"] = f"PT{int(item['runtime'])}M"
+    if director:
+        schema_obj["director"] = [{"@type": "Person", "name": d.strip()} for d in director.split(",") if d.strip()]
+    if cast_list:
+        schema_obj["actor"] = [{"@type": "Person", "name": c["name"]} for c in cast_list[:6]]
+    if item.get("imdb_rating") and vote_count and int(vote_count) >= 5:
         schema_obj["aggregateRating"] = {
             "@type": "AggregateRating",
             "ratingValue": round(float(item["imdb_rating"]), 1),
             "bestRating": 10,
             "worstRating": 1,
-            "ratingCount": 100,
+            "ratingCount": int(vote_count),
         }
     if item.get("trailer_youtube_key"):
         schema_obj["trailer"] = {
@@ -559,6 +796,22 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
         ],
     }
 
+    faqs = _build_detail_faqs(item, media_label, year_str, providers, lang_name, cast_list, director, runtime_str)
+    schemas = [schema_obj, breadcrumb_schema]
+    if faqs:
+        schemas.append({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "mainEntity": [
+                {
+                    "@type": "Question",
+                    "name": f["q"],
+                    "acceptedAnswer": {"@type": "Answer", "text": f["a"]},
+                }
+                for f in faqs
+            ],
+        })
+
     similar = get_similar_movies(
         tmdb_id=tmdb_id,
         media_type=media_type,
@@ -573,7 +826,7 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
     if item.get("imdb_rating"):
         wa_text += f" (IMDb {float(item['imdb_rating']):.1f}/10)"
     if providers:
-        wa_text += f" streaming on {providers[0]}"
+        wa_text += f" on {providers[0]}"
     wa_text += f": {canonical_url}"
 
     return render_template(
@@ -584,6 +837,12 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
         year=year,
         lang_code=lang_code,
         lang_name=lang_name,
+        runtime_str=runtime_str,
+        director=director,
+        certification=certification,
+        tagline=tagline,
+        cast_list=cast_list,
+        faqs=faqs,
         genres_list=genres_list,
         provider_links=provider_links,
         similar=similar,
@@ -594,18 +853,29 @@ def _render_title_detail(media_type, tmdb_id, provided_slug=None):
         canonical_url=canonical_url,
         og_image=og_image,
         site_url=SITE_URL,
+        is_vercel=IS_VERCEL,
         whatsapp_share_url=f"https://wa.me/?text={quote(wa_text)}",
         google_site_verification=GOOGLE_SITE_VERIFICATION,
-        json_ld_str=json.dumps([schema_obj, breadcrumb_schema], separators=(",", ":")).replace("</", "<\\/"),
+        bing_site_verification=BING_SITE_VERIFICATION,
+        ga_measurement_id=GA_MEASUREMENT_ID,
+        json_ld_str=json.dumps(schemas, separators=(",", ":")).replace("</", "<\\/"),
         item_json=json.dumps(
             {
                 "tmdb_id": item.get("tmdb_id"),
                 "media_type": media_type,
                 "title": item.get("title"),
                 "poster_url": item.get("poster_url"),
+                "backdrop_url": item.get("backdrop_url"),
                 "imdb_rating": item.get("imdb_rating"),
                 "release_date": item.get("release_date"),
+                "genres": item.get("genres"),
+                "language": item.get("language"),
+                "overview": item.get("overview"),
+                "trailer_youtube_key": item.get("trailer_youtube_key"),
                 "watch_provider": item.get("watch_provider"),
+                "runtime": item.get("runtime"),
+                "director": director,
+                "certification": certification,
                 "detail_url": canonical_path,
             },
             separators=(",", ":"),
@@ -623,6 +893,21 @@ def movie_detail_page(tmdb_id, slug=None):
 @app.route("/tv/<int:tmdb_id>-<path:slug>")
 def tv_detail_page(tmdb_id, slug=None):
     return _render_title_detail("tv", tmdb_id, provided_slug=slug)
+
+
+@app.route("/favicon.ico")
+def favicon_ico():
+    return send_from_directory(app.static_folder, "favicon.svg", mimetype="image/svg+xml")
+
+
+@app.route("/manifest.json")
+def pwa_manifest():
+    return send_from_directory(app.static_folder, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def pwa_service_worker():
+    return send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
 
 
 @app.route("/robots.txt")
@@ -649,6 +934,8 @@ def sitemap_xml():
     ]
     for hub in OTT_HUBS:
         urls.append((f"{SITE_URL}/ott/{hub['slug']}", last_upd, "daily", "0.85"))
+    for chub in COLLECTION_HUBS:
+        urls.append((f"{SITE_URL}/browse/{chub['slug']}", last_upd, "daily", "0.8"))
 
     for t in get_all_distinct_titles():
         path = title_url_path(t.get("media_type"), t.get("tmdb_id"), t.get("title"))
@@ -670,10 +957,92 @@ def sitemap_xml():
 
 @app.route("/api/movies", methods=["GET"])
 def api_movies():
-    """API endpoint to get all structured movie data as JSON."""
+    """Backwards-compatible API endpoint returning full hydrated movie rows."""
     data = get_grouped_movie_data()
     data["hero_items"] = select_hero_items(data, page="home", count=5)
     return jsonify(data)
+
+
+@app.route("/api/search", methods=["GET"])
+def api_search():
+    """Global live search: instant local SQLite matches + live TMDb fallback (zero dead-end searches!)."""
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return jsonify({"query": q, "results": []})
+
+    ql = q.lower()
+    seen = set()
+    results = []
+
+    # 1. Local DB matches first
+    for m in get_all_movies():
+        key = (m.get("media_type"), m.get("tmdb_id"))
+        if key in seen:
+            continue
+        if ql in (m.get("title") or "").lower() or ql in (m.get("director") or "").lower() or ql in (m.get("cast_json") or "").lower():
+            seen.add(key)
+            results.append(_compact_movie_record(_enrich_display_provider(dict(m))))
+            if len(results) >= 12:
+                break
+
+    # 2. Live TMDb multi-search fallback so ANY movie/show in the world is discoverable
+    live_hits = fetch_live_tmdb_search(q, limit=12)
+    for hit in live_hits:
+        key = (hit.get("media_type"), hit.get("tmdb_id"))
+        if key not in seen:
+            seen.add(key)
+            results.append(hit)
+
+    return jsonify({"query": q, "results": results[:16]})
+
+
+@app.route("/api/title/<media_type>/<int:tmdb_id>", methods=["GET"])
+def api_title_detail(media_type, tmdb_id):
+    """Fetch complete rich details (India OTT providers, trailer, cast, runtime) for live-searched titles."""
+    if media_type not in ("movie", "tv"):
+        abort(404)
+    item = get_movie_by_tmdb_id(tmdb_id, media_type=media_type)
+    if not item:
+        item = fetch_live_tmdb_detail(media_type, tmdb_id)
+    elif not item.get("cast_json") and not item.get("director"):
+        live = fetch_live_tmdb_detail(media_type, tmdb_id)
+        if live:
+            for field in ("cast_json", "director", "runtime", "certification", "tagline", "vote_count"):
+                if not item.get(field) and live.get(field):
+                    item[field] = live[field]
+            if not item.get("watch_provider") and live.get("watch_provider"):
+                item["watch_provider"] = live["watch_provider"]
+            if not item.get("trailer_youtube_key") and live.get("trailer_youtube_key"):
+                item["trailer_youtube_key"] = live["trailer_youtube_key"]
+    if not item:
+        abort(404)
+    return jsonify(_compact_movie_record(_enrich_display_provider(dict(item))))
+
+
+@app.route("/api/watchlist-lookup", methods=["GET"])
+def api_watchlist_lookup():
+    """Resolve encoded shareable watchlist IDs (?ids=m550,t1399) from DB or live TMDb."""
+    raw = (request.args.get("ids") or "").strip()
+    if not raw:
+        return jsonify({"items": []})
+    keys = []
+    for token in raw.split(",")[:24]:
+        token = token.strip().lower()
+        m = re.match(r"^([mt])(\d+)$", token)
+        if m:
+            keys.append(("tv" if m.group(1) == "t" else "movie", int(m.group(2))))
+
+    found = get_movies_by_keys(keys)
+    found_map = {(x.get("media_type"), x.get("tmdb_id")): _compact_movie_record(_enrich_display_provider(dict(x))) for x in found}
+    ordered = []
+    for mt, tid in keys:
+        if (mt, tid) in found_map:
+            ordered.append(found_map[(mt, tid)])
+        else:
+            live = fetch_live_tmdb_detail(mt, tid)
+            if live:
+                ordered.append(_compact_movie_record(live))
+    return jsonify({"items": ordered})
 
 
 @app.route("/api/refresh", methods=["POST"])

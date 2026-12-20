@@ -1,0 +1,20 @@
+{
+  "name": "CinePulse — Top OTT Movies, Web Series & Free Movies in India",
+  "short_name": "CinePulse",
+  "description": "Discover Top 10 in India, trending OTT movies, web series, IMDb ratings, trailers and free full movies across Netflix, Prime Video, JioHotstar, Zee5 & MX Player.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#121212",
+  "theme_color": "#dc143c",
+  "categories": ["entertainment", "movies", "video"],
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

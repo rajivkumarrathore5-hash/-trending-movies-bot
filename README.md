@@ -1,6 +1,8 @@
-# 🎬 Trending Movies Bot (CinePulse)
+# 🎬 CinePulse — Trending OTT Movies, TV Shows & Free Movies in India
 
-A full-stack Flask + SQLite web application that automatically tracks trending movies & TV shows across India and Worldwide, today's releases, upcoming releases, and top-rated titles with live IMDb ratings, OTT watch providers, and official YouTube trailers.
+🌐 **Live Web App**: [https://cinepulse-in.vercel.app](https://cinepulse-in.vercel.app)
+
+A full-stack Flask + SQLite web application (deployed on Vercel Edge with automated daily GitHub Actions sync) that tracks Top 10 in India, trending movies & web series across India and Worldwide, OTT watch providers, cast, director, runtime, official YouTube trailers, global TMDb search, mood filters, and legal free full movies.
 
 ---
 

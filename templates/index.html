@@ -1,24 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ seo_title }}</title>
     <meta name="description" content="{{ seo_desc }}">
     <meta name="robots" content="index, follow, max-image-preview:large">
-    <meta name="theme-color" content="#121212">
+    <meta name="theme-color" content="#dc143c">
     <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="manifest" href="/manifest.json">
     {% if google_site_verification %}
     <meta name="google-site-verification" content="{{ google_site_verification }}">
+    {% endif %}
+    {% if bing_site_verification %}
+    <meta name="msvalidate.01" content="{{ bing_site_verification }}">
     {% endif %}
 
     <!-- Open Graph / WhatsApp / Social Preview -->
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="en_IN">
     <meta property="og:site_name" content="CinePulse">
     <meta property="og:title" content="{{ seo_title }}">
     <meta property="og:description" content="{{ seo_desc }}">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="720">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
@@ -28,13 +37,24 @@
 
     <script type="application/ld+json">{{ json_ld_str | safe }}</script>
 
+    {% if ga_measurement_id %}
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga_measurement_id }}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', '{{ ga_measurement_id }}');
+    </script>
+    {% endif %}
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body data-page="{{ active_page }}" data-ott="{{ active_ott }}" data-site-url="{{ site_url }}">
+<body data-page="{{ active_page }}" data-ott="{{ active_ott }}" data-browse="{{ active_browse }}" data-initial-genre="{{ initial_genre }}" data-initial-lang="{{ initial_lang }}" data-site-url="{{ site_url }}">
 
     <!-- Glassmorphism sticky navbar -->
     <header class="navbar" id="navbar">
@@ -46,7 +66,7 @@
 
             <nav class="nav-links" id="nav-links" aria-label="Primary">
                 {% for slug, (label, path) in pages.items() %}
-                <a href="{{ path }}" class="nav-link {% if slug == active_page and not active_ott %}active{% endif %}" id="nav-{{ slug }}">{{ label }}</a>
+                <a href="{{ path }}" class="nav-link {% if slug == active_page and not active_ott and not active_browse %}active{% endif %}" id="nav-{{ slug }}">{{ label }}</a>
                 {% endfor %}
 
                 <!-- Clean consolidated More Apps & Creator dropdown -->
@@ -56,6 +76,13 @@
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="nav-dropdown-menu" id="nav-more-menu" role="menu">
+                        <button type="button" class="nav-dropdown-item" id="btn-install-pwa" role="menuitem" style="display:none;">
+                            <span class="dropdown-icon pwa-icon"><i class="fa-solid fa-mobile-screen-button"></i></span>
+                            <span>
+                                <strong>Install CinePulse App</strong>
+                                <small>Fast offline-ready home screen app</small>
+                            </span>
+                        </button>
                         <button type="button" class="nav-dropdown-item" id="btn-open-kids-shorts" role="menuitem">
                             <span class="dropdown-icon gold-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
                             <span>
@@ -85,7 +112,7 @@
             <div class="nav-actions">
                 <div class="search-box" id="search-box">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input type="search" id="search-input" placeholder="Search movies, shows..." autocomplete="off" aria-label="Search movies and shows">
+                    <input type="search" id="search-input" placeholder="Search any movie, actor, show..." autocomplete="off" aria-label="Search any movie, actor or show">
                     <button class="clear-search-btn" id="clear-search-btn" aria-label="Clear search" style="display:none;"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 {% if is_demo_mode %}<span class="demo-badge" title="Add TMDB_API_KEY in config.py for live data">Demo</span>{% endif %}
@@ -98,7 +125,7 @@
         </div>
     </header>
 
-    <!-- Hero banner (5 curated trending titles, auto-slider + manual arrows) -->
+    <!-- Hero banner (5 curated brand-new trending titles, auto-slider + manual arrows) -->
     <section class="hero-spotlight" id="hero-spotlight" aria-label="Featured trending titles">
         <div class="hero-backdrop-layer hero-backdrop-1 active" id="hero-backdrop-1" {% if first_hero and first_hero.backdrop_url %}style="background-image: url('{{ first_hero.backdrop_url }}');"{% endif %}></div>
         <div class="hero-backdrop-layer hero-backdrop-2" id="hero-backdrop-2"></div>
@@ -151,6 +178,16 @@
             </button>
         </div>
 
+        <!-- 1-Tap Mood Picker Strip -->
+        <div class="mood-pills-bar" id="mood-pills-bar" aria-label="Filter by mood">
+            <span class="mood-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Mood:</span>
+            {% for mood in mood_filters %}
+            <button type="button" class="mood-pill" data-mood="{{ mood.slug }}">
+                <i class="fa-solid {{ mood.icon }}"></i> {{ mood.label }}
+            </button>
+            {% endfor %}
+        </div>
+
         <!-- Slim filter bar + Surprise Me picker -->
         <div class="filter-bar" id="controls-section">
             <div class="filter-group">
@@ -171,18 +208,49 @@
             </div>
         </div>
 
-        <!-- Category rows (including optional My Watchlist row) are rendered here by script.js -->
-        <div id="rows-container"></div>
+        <!-- Shared Watchlist Banner (auto-shown when opened via ?list=... link) -->
+        <div id="shared-watchlist-container"></div>
+
+        <!-- Live Global TMDb Search Results (auto-shown when searching any title worldwide) -->
+        <div id="global-search-container"></div>
+
+        <!-- Category rows: SSR Top 10 rendered immediately for instant LCP & Googlebot, hydrated by script.js -->
+        <div id="rows-container">
+            {% if ssr_top10 %}
+            <section class="movie-section top10-section" id="ssr-top10">
+                <div class="section-header">
+                    <h2 class="section-title">Top 10 in India Today</h2>
+                </div>
+                <div class="row-wrapper">
+                    <div class="card-row top10-row">
+                        {% for m in ssr_top10 %}
+                        <div class="top10-item {% if loop.index >= 10 %}two-digit{% endif %}">
+                            <span class="top10-number" aria-hidden="true">{{ loop.index }}</span>
+                            <a href="{{ m.url }}" class="movie-card">
+                                <div class="card-poster-wrap">
+                                    <img class="card-poster" src="{{ m.poster_url }}" alt="{{ m.title }} poster" width="200" height="300" {% if loop.index > 5 %}loading="lazy"{% endif %}>
+                                    {% if m.rating %}<span class="badge-imdb card-rating"><i class="fa-solid fa-star"></i> {{ m.rating }}</span>{% endif %}
+                                    {% if m.provider %}<span class="badge-provider-card"><i class="fa-solid fa-circle-play"></i><span>{{ m.provider }}</span></span>{% endif %}
+                                </div>
+                                <h3 class="card-title">{{ m.title }}</h3>
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+        </div>
 
         <div class="no-results-box" id="no-results-box" style="display:none;">
             <div class="no-results-icon"><i class="fa-solid fa-film"></i></div>
-            <h2>No titles found</h2>
-            <p>Try a different search, platform, genre or language.</p>
+            <h2>No local matches found</h2>
+            <p>Checking global movie database — or try a different platform, mood, genre or language.</p>
             <button type="button" class="btn btn-primary" id="btn-clear-empty-filter">Reset Filters</button>
         </div>
 
         <!-- Visible & crawlable Quick Browse + Trending Directory (SEO & fast navigation) -->
-        <section class="seo-directory" aria-label="Browse OTT hubs and trending titles">
+        <section class="seo-directory" aria-label="Browse OTT hubs, genres and trending titles">
             <div class="seo-dir-block">
                 <h2 class="seo-dir-heading">Explore by OTT Platform in India</h2>
                 <div class="seo-dir-links">
@@ -192,6 +260,14 @@
                     <a href="/movies" class="seo-dir-chip">All Movies</a>
                     <a href="/tv-shows" class="seo-dir-chip">TV Shows</a>
                     <a href="/web-series" class="seo-dir-chip">Indian Web Series</a>
+                </div>
+            </div>
+            <div class="seo-dir-block">
+                <h2 class="seo-dir-heading">Browse by Language &amp; Genre</h2>
+                <div class="seo-dir-links">
+                    {% for chub in collection_hubs %}
+                    <a href="/browse/{{ chub.slug }}" class="seo-dir-chip">{{ chub.label }}</a>
+                    {% endfor %}
                 </div>
             </div>
             {% if ssr_titles %}
@@ -224,22 +300,30 @@
                 <div class="modal-title-row">
                     <div>
                         <h2 class="modal-movie-title" id="modal-movie-title">Title</h2>
+                        <p class="modal-tagline" id="modal-tagline" style="display:none;"></p>
                         <div class="modal-badges">
                             <span class="badge-imdb" id="modal-imdb"><i class="fa-solid fa-star"></i> 8.5</span>
                             <span class="badge-year" id="modal-release-date"></span>
+                            <span class="badge-year" id="modal-runtime" style="display:none;"></span>
+                            <span class="badge-cert" id="modal-cert" style="display:none;"></span>
                             <span class="badge-lang" id="modal-language"></span>
                             <span class="badge-type" id="modal-media-type"></span>
                         </div>
                     </div>
                     <div class="modal-provider-wrap" id="modal-provider-wrap" style="display:none;">
-                        <span class="provider-label">Streaming on</span>
+                        <span class="provider-label">Where to watch in India</span>
                         <div class="modal-provider-badges" id="modal-watch-provider"></div>
                     </div>
                 </div>
                 <div class="modal-genres" id="modal-genres"></div>
+                <div class="modal-credits-line" id="modal-credits-line" style="display:none;"></div>
                 <div class="modal-overview-section">
                     <h3>Storyline</h3>
                     <p class="modal-overview-text" id="modal-overview"></p>
+                </div>
+                <div class="modal-cast-section" id="modal-cast-section" style="display:none;">
+                    <h3>Top Cast</h3>
+                    <div class="modal-cast-strip" id="modal-cast-strip"></div>
                 </div>
                 <div class="modal-actions" id="modal-actions">
                     <button type="button" class="btn btn-primary" id="modal-play-trailer-btn"><i class="fa-solid fa-play"></i> Watch Trailer</button>
@@ -283,24 +367,24 @@
 
                 <div class="creator-tech-section">
                     <h3><i class="fa-solid fa-layer-group"></i> Project Architecture &amp; System Features</h3>
-                    <p>CinePulse is an automated streaming aggregator platform built to continuously discover, categorize, and showcase trending movies, TV series, and legal free full movies across major OTT platforms.</p>
+                    <p>CinePulse is an automated streaming discovery platform built to continuously discover, categorize, and showcase trending movies, TV series, and legal free full movies across major Indian OTT platforms.</p>
                     
                     <div class="tech-grid">
                         <div class="tech-card">
-                            <h4><i class="fa-brands fa-python"></i> Backend &amp; Automation</h4>
-                            <p>Python, Flask REST Framework, Daily Automated Sync, Batch SQLite Processing &amp; Full SSR SEO.</p>
+                            <h4><i class="fa-brands fa-python"></i> Serverless Edge &amp; Sync</h4>
+                            <p>Python, Flask on Vercel Edge CDN, GitHub Actions Daily Snapshot Sync &amp; Full SSR SEO + PWA.</p>
                         </div>
                         <div class="tech-card">
-                            <h4><i class="fa-solid fa-database"></i> Database &amp; Multi-API Engine</h4>
-                            <p>SQLite3 Database with indexing, TMDb API v3, OMDb Rating Cache, YouTube Data API v3.</p>
+                            <h4><i class="fa-solid fa-database"></i> Multi-API Discovery Engine</h4>
+                            <p>Read-Only Immutable SQLite3, Live Global TMDb Search, OMDb Rating Cache &amp; YouTube API v3.</p>
                         </div>
                         <div class="tech-card">
                             <h4><i class="fa-solid fa-palette"></i> Modern UI Architecture</h4>
-                            <p>Vanilla CSS3 Glassmorphism System, 5-Slide Spotlight Banner, Watchlist, Surprise Me &amp; OTT Pills.</p>
+                            <p>5-Slide Fresh Spotlight, 1-Tap Mood Picker, Shareable Watchlists, Cast/FAQ &amp; Surprise Me.</p>
                         </div>
                         <div class="tech-card">
                             <h4><i class="fa-solid fa-bolt"></i> Smart OTT Classification</h4>
-                            <p>Real-time monetization provider parsing (Free/Ads vs Paid Subscriptions) &amp; shareable movie pages.</p>
+                            <p>Real-time India OTT provider links, BookMyShow theatrical detection &amp; rich Schema.org pages.</p>
                         </div>
                     </div>
                 </div>
@@ -321,11 +405,8 @@
     <div class="modal-backdrop app-overview-backdrop" id="kids-shorts-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="kids-shorts-modal-title">
         <div class="modal-dialog app-overview-dialog kids-shorts-dialog">
             <button type="button" class="modal-close-btn" id="kids-shorts-close-btn" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
-            
             <div class="app-overview-header kids-header-bg">
-                <div class="app-badge-icon kids-icon-glow">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                </div>
+                <div class="app-badge-icon kids-icon-glow"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
                 <div class="app-header-info">
                     <div class="app-top-badges">
                         <span class="app-tag-pill kids-pill"><i class="fa-solid fa-lock"></i> Private AI Studio</span>
@@ -335,7 +416,6 @@
                     <p class="app-modal-tagline">Autonomous AI Engine for Viral Shorts &amp; Mythological Deep Stories</p>
                 </div>
             </div>
-
             <div class="app-overview-body">
                 <div class="app-intro-card">
                     <div class="intro-headline">
@@ -346,72 +426,25 @@
                         </div>
                     </div>
                 </div>
-
                 <div class="app-features-grid">
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-om"></i></div>
-                        <div class="feature-content">
-                            <h4>83+ Divine Gods</h4>
-                            <p>Smart non-repeating dynamic rotation cycle for cultural &amp; devotional storytelling.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-film"></i></div>
-                        <div class="feature-content">
-                            <h4>Dual Video Modes</h4>
-                            <p>Viral Shorts (30–60s) &amp; Deep Narrative Stories (60–180s) optimized for viewer retention.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-microphone-lines"></i></div>
-                        <div class="feature-content">
-                            <h4>Indic Neural Voice</h4>
-                            <p>Pure Devanagari Hindi AI TTS with custom emotional pacing, speed &amp; pitch controls.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-wand-magic"></i></div>
-                        <div class="feature-content">
-                            <h4>Flux AI &amp; Grading</h4>
-                            <p>9:16 and 16:9 ratios, animated particle overlays, atmospheric lighting &amp; color grading.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-closed-captioning"></i></div>
-                        <div class="feature-content">
-                            <h4>10 Caption Styles</h4>
-                            <p>Karaoke, Bold Devanagari, Highlighter, Popline, Glitch &amp; animated kinetic typography.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-                        <div class="feature-content">
-                            <h4>24/7 Cloud Autopilot</h4>
-                            <p>Auto-generates, renders, and publishes directly to YouTube &amp; Facebook without manual intervention.</p>
-                        </div>
-                    </div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-om"></i></div><div class="feature-content"><h4>83+ Divine Gods</h4><p>Smart non-repeating dynamic rotation cycle for cultural &amp; devotional storytelling.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-film"></i></div><div class="feature-content"><h4>Dual Video Modes</h4><p>Viral Shorts (30–60s) &amp; Deep Narrative Stories (60–180s) optimized for viewer retention.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-microphone-lines"></i></div><div class="feature-content"><h4>Indic Neural Voice</h4><p>Pure Devanagari Hindi AI TTS with custom emotional pacing, speed &amp; pitch controls.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-wand-magic"></i></div><div class="feature-content"><h4>Flux AI &amp; Grading</h4><p>9:16 and 16:9 ratios, animated particle overlays, atmospheric lighting &amp; color grading.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-closed-captioning"></i></div><div class="feature-content"><h4>10 Caption Styles</h4><p>Karaoke, Bold Devanagari, Highlighter, Popline, Glitch &amp; animated kinetic typography.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap gold-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div><div class="feature-content"><h4>24/7 Cloud Autopilot</h4><p>Auto-generates, renders, and publishes directly to YouTube &amp; Facebook without manual intervention.</p></div></div>
                 </div>
-
                 <div class="app-action-box">
                     <div class="app-login-cta">
                         <a href="https://kids-shorts-factory.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-google-login">
-                            <svg class="google-svg-icon" viewBox="0 0 24 24" width="20" height="20">
-                                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                            </svg>
+                            <svg class="google-svg-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
                             <span>Continue with Google (Portal Login)</span>
                             <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         </a>
                     </div>
                     <div class="app-direct-actions">
-                        <a href="https://t.me/rajivkumarrathore" target="_blank" rel="noopener noreferrer" class="btn btn-telegram-chat">
-                            <i class="fa-brands fa-telegram"></i> Chat on Telegram (@rajivkumarrathore)
-                        </a>
-                        <a href="mailto:Rajivkumarrathore5@gmail.com?subject=Kids%20Shorts%20Studio%20Access%20Request" class="btn btn-email-request">
-                            <i class="fa-solid fa-envelope"></i> Request via Email (Rajivkumarrathore5@gmail.com)
-                        </a>
+                        <a href="https://t.me/rajivkumarrathore" target="_blank" rel="noopener noreferrer" class="btn btn-telegram-chat"><i class="fa-brands fa-telegram"></i> Chat on Telegram (@rajivkumarrathore)</a>
+                        <a href="mailto:Rajivkumarrathore5@gmail.com?subject=Kids%20Shorts%20Studio%20Access%20Request" class="btn btn-email-request"><i class="fa-solid fa-envelope"></i> Request via Email (Rajivkumarrathore5@gmail.com)</a>
                     </div>
                 </div>
             </div>
@@ -422,11 +455,8 @@
     <div class="modal-backdrop app-overview-backdrop" id="classdesk-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="classdesk-modal-title">
         <div class="modal-dialog app-overview-dialog classdesk-dialog">
             <button type="button" class="modal-close-btn" id="classdesk-close-btn" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
-            
             <div class="app-overview-header classdesk-header-bg">
-                <div class="app-badge-icon classdesk-icon-glow">
-                    <i class="fa-solid fa-graduation-cap"></i>
-                </div>
+                <div class="app-badge-icon classdesk-icon-glow"><i class="fa-solid fa-graduation-cap"></i></div>
                 <div class="app-header-info">
                     <div class="app-top-badges">
                         <span class="app-tag-pill classdesk-pill"><i class="fa-solid fa-chalkboard-user"></i> Coaching SaaS</span>
@@ -436,7 +466,6 @@
                     <p class="app-modal-tagline">Coaching Center &amp; Tuition Management System (class-desk.in)</p>
                 </div>
             </div>
-
             <div class="app-overview-body">
                 <div class="app-intro-card classdesk-intro">
                     <div class="intro-headline">
@@ -447,67 +476,21 @@
                         </div>
                     </div>
                 </div>
-
                 <div class="app-features-grid">
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-users-gear"></i></div>
-                        <div class="feature-content">
-                            <h4>Students &amp; Batches</h4>
-                            <p>Effortlessly organize students across classes, subjects, and batch schedules with instant profiles.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-calendar-check"></i></div>
-                        <div class="feature-content">
-                            <h4>1-Tap Attendance</h4>
-                            <p>Fast batch-wise attendance marking with instant absentee logs and monthly reports.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
-                        <div class="feature-content">
-                            <h4>Fees &amp; Dues Tracker</h4>
-                            <p>Track pending fees, record digital receipts, and plug revenue leakage with automated dues logs.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-chart-line"></i></div>
-                        <div class="feature-content">
-                            <h4>Tests &amp; Marks Analytics</h4>
-                            <p>Record exam marks, analyze rank distribution, and share student progress reports.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-brands fa-whatsapp"></i></div>
-                        <div class="feature-content">
-                            <h4>Auto WhatsApp Updates</h4>
-                            <p>Send instant absence alerts, test scorecards, and fee notices directly to parents via WhatsApp.</p>
-                        </div>
-                    </div>
-                    <div class="app-feature-card">
-                        <div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
-                        <div class="feature-content">
-                            <h4>Mobile-First &amp; Firebase</h4>
-                            <p>Built with Next.js &amp; Google Cloud Firebase (asia-south2, Delhi Region) for 99.9% uptime and low latency.</p>
-                        </div>
-                    </div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-users-gear"></i></div><div class="feature-content"><h4>Students &amp; Batches</h4><p>Effortlessly organize students across classes, subjects, and batch schedules with instant profiles.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-calendar-check"></i></div><div class="feature-content"><h4>1-Tap Attendance</h4><p>Fast batch-wise attendance marking with instant absentee logs and monthly reports.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div><div class="feature-content"><h4>Fees &amp; Dues Tracker</h4><p>Track pending fees, record digital receipts, and plug revenue leakage with automated dues logs.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-chart-line"></i></div><div class="feature-content"><h4>Tests &amp; Marks Analytics</h4><p>Record exam marks, analyze rank distribution, and share student progress reports.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-brands fa-whatsapp"></i></div><div class="feature-content"><h4>Auto WhatsApp Updates</h4><p>Send instant absence alerts, test scorecards, and fee notices directly to parents via WhatsApp.</p></div></div>
+                    <div class="app-feature-card"><div class="feature-icon-wrap emerald-icon"><i class="fa-solid fa-mobile-screen-button"></i></div><div class="feature-content"><h4>Mobile-First &amp; Firebase</h4><p>Built with Next.js &amp; Google Cloud Firebase (asia-south2, Delhi Region) for 99.9% uptime and low latency.</p></div></div>
                 </div>
-
                 <div class="app-action-box">
                     <div class="app-login-cta">
-                        <a href="https://class-desk-steel.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-classdesk-primary">
-                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                            <span>Open ClassDesk (Login / Sign Up)</span>
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                        </a>
+                        <a href="https://class-desk-steel.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-classdesk-primary"><i class="fa-solid fa-arrow-right-to-bracket"></i><span>Open ClassDesk (Login / Sign Up)</span><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                     </div>
                     <div class="app-direct-actions">
-                        <a href="https://class-desk-steel.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-classdesk-secondary">
-                            <i class="fa-solid fa-rocket"></i> Start Free Trial (Live App)
-                        </a>
-                        <a href="mailto:Rajivkumarrathore5@gmail.com?subject=ClassDesk%20Demo%20Inquiry" class="btn btn-email-request">
-                            <i class="fa-solid fa-envelope"></i> Request Center Onboarding Demo
-                        </a>
+                        <a href="https://class-desk-steel.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-classdesk-secondary"><i class="fa-solid fa-rocket"></i> Start Free Trial (Live App)</a>
+                        <a href="mailto:Rajivkumarrathore5@gmail.com?subject=ClassDesk%20Demo%20Inquiry" class="btn btn-email-request"><i class="fa-solid fa-envelope"></i> Request Center Onboarding Demo</a>
                     </div>
                 </div>
             </div>
@@ -541,5 +524,8 @@
 
     <script id="initial-data" type="application/json">{{ initial_data_json | safe }}</script>
     <script src="{{ url_for('static', filename='script.js') }}"></script>
+    {% if is_vercel %}
+    <script defer src="/_vercel/insights/script.js"></script>
+    {% endif %}
 </body>
 </html>

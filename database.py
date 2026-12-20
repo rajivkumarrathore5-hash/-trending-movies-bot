@@ -42,16 +42,32 @@ def init_db():
             watch_provider TEXT,
             category TEXT NOT NULL,
             rank_order INTEGER,
+            runtime INTEGER,
+            cast_json TEXT,
+            director TEXT,
+            certification TEXT,
+            tagline TEXT,
+            vote_count INTEGER,
             last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(tmdb_id, media_type, category)
         )
     """)
     
-    # Lightweight migration for databases created before rank_order existed
+    # Lightweight idempotent migrations for databases created before newer V3 columns existed
     cursor.execute("PRAGMA table_info(movies)")
     existing_cols = {row["name"] for row in cursor.fetchall()}
-    if "rank_order" not in existing_cols:
-        cursor.execute("ALTER TABLE movies ADD COLUMN rank_order INTEGER")
+    migrations = [
+        ("rank_order", "INTEGER"),
+        ("runtime", "INTEGER"),
+        ("cast_json", "TEXT"),
+        ("director", "TEXT"),
+        ("certification", "TEXT"),
+        ("tagline", "TEXT"),
+        ("vote_count", "INTEGER"),
+    ]
+    for col_name, col_type in migrations:
+        if col_name not in existing_cols:
+            cursor.execute(f"ALTER TABLE movies ADD COLUMN {col_name} {col_type}")
     
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS free_movies (
@@ -80,11 +96,13 @@ _UPSERT_SQL = """
     INSERT INTO movies (
         tmdb_id, media_type, title, poster_url, backdrop_url, release_date,
         imdb_rating, overview, genres, language, trailer_youtube_key,
-        watch_provider, category, rank_order, last_updated
+        watch_provider, category, rank_order, runtime, cast_json, director,
+        certification, tagline, vote_count, last_updated
     ) VALUES (
         :tmdb_id, :media_type, :title, :poster_url, :backdrop_url, :release_date,
         :imdb_rating, :overview, :genres, :language, :trailer_youtube_key,
-        :watch_provider, :category, :rank_order, :last_updated
+        :watch_provider, :category, :rank_order, :runtime, :cast_json, :director,
+        :certification, :tagline, :vote_count, :last_updated
     )
     ON CONFLICT(tmdb_id, media_type, category) DO UPDATE SET
         title = excluded.title,
@@ -98,6 +116,12 @@ _UPSERT_SQL = """
         trailer_youtube_key = excluded.trailer_youtube_key,
         watch_provider = excluded.watch_provider,
         rank_order = excluded.rank_order,
+        runtime = COALESCE(excluded.runtime, movies.runtime),
+        cast_json = CASE WHEN excluded.cast_json IS NOT NULL AND excluded.cast_json != '' THEN excluded.cast_json ELSE movies.cast_json END,
+        director = CASE WHEN excluded.director IS NOT NULL AND excluded.director != '' THEN excluded.director ELSE movies.director END,
+        certification = CASE WHEN excluded.certification IS NOT NULL AND excluded.certification != '' THEN excluded.certification ELSE movies.certification END,
+        tagline = CASE WHEN excluded.tagline IS NOT NULL AND excluded.tagline != '' THEN excluded.tagline ELSE movies.tagline END,
+        vote_count = COALESCE(excluded.vote_count, movies.vote_count),
         last_updated = excluded.last_updated
 """
 
@@ -117,6 +141,12 @@ def _movie_params(movie_data, now):
         'watch_provider': movie_data.get('watch_provider', ''),
         'category': movie_data.get('category'),
         'rank_order': movie_data.get('rank_order'),
+        'runtime': movie_data.get('runtime'),
+        'cast_json': movie_data.get('cast_json', ''),
+        'director': movie_data.get('director', ''),
+        'certification': movie_data.get('certification', ''),
+        'tagline': movie_data.get('tagline', ''),
+        'vote_count': movie_data.get('vote_count'),
         'last_updated': now
     }
 
@@ -453,6 +483,7 @@ def get_movie_by_tmdb_id(tmdb_id, media_type=None):
     # Score rows to pick the richest primary record
     def _richness(r):
         return (
+            1 if r.get("cast_json") else 0,
             1 if r.get("backdrop_url") else 0,
             1 if r.get("trailer_youtube_key") else 0,
             1 if r.get("watch_provider") else 0,
@@ -462,7 +493,7 @@ def get_movie_by_tmdb_id(tmdb_id, media_type=None):
 
     best = dict(max(rows, key=_richness))
 
-    # Merge unique providers & categories across all rows for this title
+    # Merge unique providers, categories, and any missing rich metadata across all rows for this title
     providers = []
     categories = []
     for r in rows:
@@ -473,10 +504,23 @@ def get_movie_by_tmdb_id(tmdb_id, media_type=None):
             p_clean = p.strip()
             if p_clean and p_clean.lower() != "free to watch" and p_clean not in providers:
                 providers.append(p_clean)
+        for field in ("runtime", "cast_json", "director", "certification", "tagline", "vote_count"):
+            if not best.get(field) and r.get(field):
+                best[field] = r.get(field)
     if providers:
         best["watch_provider"] = ", ".join(providers[:5])
     best["categories"] = categories
     return best
+
+
+def get_movies_by_keys(keys):
+    """Fetch distinct movies for a list of (media_type, tmdb_id) tuples (used by Shareable Watchlist URLs)."""
+    results = []
+    for media_type, tmdb_id in keys[:30]:
+        item = get_movie_by_tmdb_id(tmdb_id, media_type=media_type)
+        if item:
+            results.append(item)
+    return results
 
 
 def get_similar_movies(tmdb_id, media_type, genres="", language="", limit=12):

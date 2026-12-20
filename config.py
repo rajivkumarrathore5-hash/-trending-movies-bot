@@ -49,9 +49,12 @@ elif IS_VERCEL:
 else:
     SITE_URL = "https://cineplus.pythonanywhere.com"
 
-# Google Search Console HTML meta verification token (the content="..." value only)
-# Example: export GOOGLE_SITE_VERIFICATION="abc123xyz..."
+# Google & Bing Search Console HTML meta verification tokens (the content="..." value only)
 GOOGLE_SITE_VERIFICATION = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
+BING_SITE_VERIFICATION = os.getenv("BING_SITE_VERIFICATION", "").strip()
+
+# Optional Google Analytics 4 Measurement ID (e.g. G-XXXXXXXXXX)
+GA_MEASUREMENT_ID = os.getenv("GA_MEASUREMENT_ID", "").strip()
 
 # Keep background APScheduler disabled by default in WSGI (PythonAnywhere).
 # Use PythonAnywhere Scheduled Tasks or /trigger-update?key=... instead.
@@ -233,4 +236,113 @@ OTT_HUBS = [
         "seo_title": "Watch Free Full Movies & Web Series Legally in India | CinePulse",
         "seo_desc": "Curated collection of 100% legal free full movies on YouTube and ad-supported OTT titles in Hindi, English, and Korean.",
     },
+]
+
+# Dedicated SEO Genre, Language & Discovery Hub Landing Pages (/browse/<slug>)
+COLLECTION_HUBS = [
+    {
+        "slug": "hindi",
+        "label": "Hindi Movies & Series",
+        "row_keys": ["hindi"],
+        "language": "HI",
+        "seo_title": "Best Hindi Movies & Web Series on OTT in India (2026) | CinePulse",
+        "seo_desc": "Watchlist of trending Bollywood & Hindi movies and Indian web series on Netflix, Prime Video, JioHotstar, Zee5 & MX Player.",
+    },
+    {
+        "slug": "south-indian",
+        "label": "South Indian",
+        "row_keys": ["south_indian"],
+        "languages": ["TE", "TA", "ML", "KN"],
+        "seo_title": "Best South Indian Movies on OTT (Telugu, Tamil, Malayalam, Kannada) | CinePulse",
+        "seo_desc": "Discover top-rated Telugu, Tamil, Malayalam and Kannada movies & shows streaming in India with IMDb ratings and trailers.",
+    },
+    {
+        "slug": "korean",
+        "label": "Korean & K-Dramas",
+        "row_keys": ["korean"],
+        "language": "KO",
+        "seo_title": "Best Korean Movies & K-Dramas Streaming in India | CinePulse",
+        "seo_desc": "Top trending K-dramas and Korean thrillers streaming on Netflix, Prime Video and JioHotstar in India with IMDb ratings.",
+    },
+    {
+        "slug": "hollywood",
+        "label": "Hollywood",
+        "row_keys": ["hollywood"],
+        "language": "EN",
+        "seo_title": "Top Hollywood Blockbusters & Movies on OTT India | CinePulse",
+        "seo_desc": "Explore trending Hollywood movies streaming in India with trailers, cast, IMDb scores and direct watch links.",
+    },
+    {
+        "slug": "anime",
+        "label": "Anime",
+        "row_keys": ["anime"],
+        "genre": "Animation",
+        "seo_title": "Best Anime Series & Movies Streaming in India | CinePulse",
+        "seo_desc": "Top trending Japanese anime series and movies streaming on Netflix, Prime Video and Crunchyroll/OTT in India.",
+    },
+    {
+        "slug": "action",
+        "label": "Action",
+        "row_keys": ["genre_action"],
+        "genre": "Action",
+        "seo_title": "Best Action Movies & Thrillers on OTT India | CinePulse",
+        "seo_desc": "High-octane action movies from Hollywood, Bollywood & South India streaming on OTT platforms with IMDb ratings.",
+    },
+    {
+        "slug": "thriller",
+        "label": "Thriller",
+        "row_keys": ["genre_thriller"],
+        "genre": "Thriller",
+        "seo_title": "Best Suspense & Thriller Movies on OTT India | CinePulse",
+        "seo_desc": "Edge-of-your-seat thriller and mystery movies streaming across Netflix, Prime Video, JioHotstar & Zee5 in India.",
+    },
+    {
+        "slug": "comedy",
+        "label": "Comedy",
+        "row_keys": ["genre_comedy"],
+        "genre": "Comedy",
+        "seo_title": "Best Comedy Movies & Feel-Good Shows on OTT India | CinePulse",
+        "seo_desc": "Top rated comedy movies and hilarious binge watches streaming on OTT platforms in India today.",
+    },
+    {
+        "slug": "romance",
+        "label": "Romance",
+        "row_keys": ["genre_romance"],
+        "genre": "Romance",
+        "seo_title": "Best Romantic Movies & Love Stories on OTT India | CinePulse",
+        "seo_desc": "Heartwarming romantic movies and date-night picks streaming on Netflix, Prime Video & JioHotstar in India.",
+    },
+    {
+        "slug": "horror",
+        "label": "Horror",
+        "row_keys": ["genre_horror"],
+        "genre": "Horror",
+        "seo_title": "Scariest Horror Movies Streaming on OTT India | CinePulse",
+        "seo_desc": "Top horror and supernatural thriller movies streaming in India with trailers, cast and IMDb ratings.",
+    },
+    {
+        "slug": "new-on-ott",
+        "label": "New on OTT",
+        "row_keys": ["new_on_ott", "today_release"],
+        "seo_title": "New OTT Releases This Week in India (2026) | CinePulse",
+        "seo_desc": "Freshly released movies and web series on Netflix, Amazon Prime Video, JioHotstar, Zee5 and MX Player this week.",
+    },
+    {
+        "slug": "top-10-india",
+        "label": "Top 10 India",
+        "row_keys": ["top10_india", "trending_india"],
+        "seo_title": "Top 10 Trending Movies & Web Series in India Today | CinePulse",
+        "seo_desc": "Daily updated Top 10 most popular movies and shows trending across OTT platforms in India right now.",
+    },
+]
+
+# Interactive 1-Tap Mood Picker Presets (client-side instant filter)
+MOOD_FILTERS = [
+    {"slug": "mind-bending", "label": "Mind-Bending", "icon": "fa-brain", "genres": ["Thriller", "Mystery", "Sci-Fi", "Science Fiction"], "min_rating": 6.8},
+    {"slug": "mass-action", "label": "Mass Action", "icon": "fa-fire", "genres": ["Action", "Adventure"]},
+    {"slug": "comedy", "label": "Feel-Good", "icon": "fa-face-laugh-beam", "genres": ["Comedy", "Family"]},
+    {"slug": "horror", "label": "Late-Night Horror", "icon": "fa-ghost", "genres": ["Horror"]},
+    {"slug": "date-night", "label": "Date Night", "icon": "fa-heart", "genres": ["Romance"]},
+    {"slug": "desi-binge", "label": "Desi Binge", "icon": "fa-pepper-hot", "languages": ["HI", "TE", "TA", "ML", "KN"]},
+    {"slug": "under-2h", "label": "Under 2 Hrs", "icon": "fa-stopwatch", "max_runtime": 120},
 ]
