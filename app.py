@@ -246,12 +246,42 @@ def _is_recent_theatrical_date(release_date_str, reference_date=None):
     return age is not None and -7 <= age <= 50
 
 
+_STRING_MOVIE_FIELDS = (
+    "media_type",
+    "title",
+    "poster_url",
+    "backdrop_url",
+    "release_date",
+    "overview",
+    "genres",
+    "language",
+    "trailer_youtube_key",
+    "watch_provider",
+    "cast_json",
+    "director",
+    "certification",
+    "tagline",
+)
+
+
+def _sanitize_movie_record(movie):
+    """Ensure no string field is ever JSON null (protects Android Gson/Kotlin clients including v1.0.1)."""
+    for field in _STRING_MOVIE_FIELDS:
+        if field in movie and movie[field] is None:
+            movie[field] = ""
+        elif field not in movie:
+            movie[field] = ""
+    if not movie["media_type"]:
+        movie["media_type"] = "movie"
+    return movie
+
+
 def _enrich_display_provider(movie, ref_date=None):
     """Ensure recent theatrical blockbusters show 'In Theatres' (BookMyShow) instead of blank."""
     if not (movie.get("watch_provider") or "").strip():
         if movie.get("media_type") != "tv" and _is_recent_theatrical_date(movie.get("release_date"), ref_date):
             movie["watch_provider"] = "In Theatres"
-    return movie
+    return _sanitize_movie_record(movie)
 
 
 def select_hero_items(data, page="home", ott_slug=None, browse_slug=None, count=5):
@@ -430,8 +460,8 @@ def _compact_movie_record(m):
     """Strip internal/redundant DB fields for lean normalized client JSON."""
     rec = {
         "tmdb_id": m.get("tmdb_id"),
-        "media_type": m.get("media_type", "movie"),
-        "title": m.get("title"),
+        "media_type": m.get("media_type") or "movie",
+        "title": m.get("title") or "",
         "poster_url": m.get("poster_url") or "",
         "backdrop_url": m.get("backdrop_url") or "",
         "release_date": m.get("release_date") or "",

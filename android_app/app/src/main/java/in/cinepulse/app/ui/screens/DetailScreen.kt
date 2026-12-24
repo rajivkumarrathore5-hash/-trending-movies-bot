@@ -43,6 +43,8 @@ fun DetailScreen(
     onBack: () -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenOttPlatform: (String, String, String) -> Unit,
+    onCopyTitle: (String) -> Unit,
     onShareMovie: (MovieItem) -> Unit
 ) {
     var movie by remember(initialMovie.uniqueKey) { mutableStateOf(initialMovie) }
@@ -241,17 +243,39 @@ fun DetailScreen(
                     innerBackground = CineSurface
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = CineCyan, modifier = Modifier.size(15.dp))
-                            Text("WHERE TO WATCH IN INDIA", color = CineCyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Filled.Bolt, contentDescription = null, tint = CineCyan, modifier = Modifier.size(15.dp))
+                                Text("WHERE TO WATCH IN INDIA", color = CineCyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                            }
+                            Surface(
+                                onClick = { onCopyTitle(movie.title) },
+                                color = CineCyan.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(0.8.dp, CineCyan.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy title", tint = CineCyan, modifier = Modifier.size(12.dp))
+                                    Text("Copy Title", color = CineCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
                         if (movie.providerList.isNotEmpty()) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(movie.providerList) { prov ->
                                     val isTheatre = prov == "In Theatres"
+                                    val targetUrl = CinePulseApi.buildOttUrl(prov, movie.title, ottSearchUrls)
                                     Surface(
-                                        onClick = { onOpenUrl(CinePulseApi.buildOttUrl(prov, movie.title, ottSearchUrls)) },
+                                        onClick = { onOpenOttPlatform(prov, movie.title, targetUrl) },
                                         color = CineSurface2,
                                         shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(1.dp, if (isTheatre) CineGold.copy(alpha = 0.7f) else CineCyan.copy(alpha = 0.6f))
@@ -271,7 +295,31 @@ fun DetailScreen(
                                         }
                                     }
                                 }
+                                item {
+                                    Surface(
+                                        onClick = { onOpenUrl(CinePulseApi.buildGoogleWatchUrl(movie.primaryProvider, movie.title)) },
+                                        color = CineSurface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, Color(0x44FFFFFF))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Filled.Search, contentDescription = null, tint = CineTextSoft, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Find Direct Link", color = CineTextSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Title auto-copies when you tap an OTT button — paste in search if the app opens Home.",
+                                color = CineMuted,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp
+                            )
                         } else if (isHydrating) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CineCyan)

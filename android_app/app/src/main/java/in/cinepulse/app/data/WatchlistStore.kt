@@ -2,18 +2,18 @@ package `in`.cinepulse.app.data
 
 import android.content.Context
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonParser
 import java.net.URLEncoder
 
 class WatchlistStore(context: Context) {
     private val prefs = context.getSharedPreferences("cinepulse_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
-    private val listType = object : TypeToken<List<MovieItem>>() {}.type
 
     fun load(): List<MovieItem> {
         val raw = prefs.getString(KEY_WATCHLIST, null) ?: return emptyList()
         return try {
-            gson.fromJson<List<MovieItem>>(raw, listType) ?: emptyList()
+            val arr = JsonParser.parseString(raw).asJsonArray
+            parseMovieListSafe(arr)
         } catch (_: Exception) {
             emptyList()
         }

@@ -58,8 +58,8 @@ GA_MEASUREMENT_ID = os.getenv("GA_MEASUREMENT_ID", "").strip()
 
 # Official Android App Distribution
 # Set PLAY_STORE_URL in Vercel Env Vars once Google Play approves the app — all website CTAs switch automatically!
-ANDROID_APP_VERSION = os.getenv("ANDROID_APP_VERSION", "1.0.1").strip()
-ANDROID_APK_FILENAME = os.getenv("ANDROID_APK_FILENAME", "CinePulse-v1.0.1.apk").strip()
+ANDROID_APP_VERSION = os.getenv("ANDROID_APP_VERSION", "1.0.2").strip()
+ANDROID_APK_FILENAME = os.getenv("ANDROID_APK_FILENAME", "CinePulse-v1.0.2.apk").strip()
 PLAY_STORE_URL = os.getenv("PLAY_STORE_URL", "").strip()
 ANDROID_APK_EXTERNAL_URL = os.getenv("ANDROID_APK_EXTERNAL_URL", "").strip()
 
@@ -95,23 +95,25 @@ OTT_SEARCH_URLS = {
     "Amazon Prime Video": "https://www.primevideo.com/search/?phrase={query}",
     "Prime Video": "https://www.primevideo.com/search/?phrase={query}",
     "Amazon Video": "https://www.primevideo.com/search/?phrase={query}",
-    "Amazon MX Player": "https://www.mxplayer.in/?search=true&q={query}",
-    "MX Player": "https://www.mxplayer.in/?search=true&q={query}",
-    "JioCinema": "https://www.jiocinema.com/search/{query}",
+    "Amazon Prime Video with Ads": "https://www.primevideo.com/search/?phrase={query}",
+    "Amazon Prime Video Free with Ads": "https://www.primevideo.com/search/?phrase={query}",
+    "Amazon MX Player": "https://www.primevideo.com/search/?phrase={query}",
+    "MX Player": "https://www.primevideo.com/search/?phrase={query}",
+    "JioCinema": "https://www.hotstar.com/in/search?q={query}",
     "JioHotstar": "https://www.hotstar.com/in/search?q={query}",
     "Disney+ Hotstar": "https://www.hotstar.com/in/search?q={query}",
     "Disney Plus Hotstar": "https://www.hotstar.com/in/search?q={query}",
     "Hotstar": "https://www.hotstar.com/in/search?q={query}",
-    "SonyLIV": "https://www.sonyliv.com/search/{query}",
-    "Sony LIV": "https://www.sonyliv.com/search/{query}",
-    "Sony Liv": "https://www.sonyliv.com/search/{query}",
-    "ZEE5": "https://www.zee5.com/search/{query}",
-    "Zee5": "https://www.zee5.com/search/{query}",
+    "SonyLIV": "https://www.sonyliv.com/search?q={query}",
+    "Sony LIV": "https://www.sonyliv.com/search?q={query}",
+    "Sony Liv": "https://www.sonyliv.com/search?q={query}",
+    "ZEE5": "https://www.zee5.com/search?q={query}",
+    "Zee5": "https://www.zee5.com/search?q={query}",
     "TVFPlay": "https://tvfplay.com/search?q={query}",
     "TVF Play": "https://tvfplay.com/search?q={query}",
     "Aha": "https://www.aha.video/search?q={query}",
-    "Apple TV": "https://tv.apple.com/search?term={query}",
-    "Apple TV Plus": "https://tv.apple.com/search?term={query}",
+    "Apple TV": "https://tv.apple.com/in/search?term={query}",
+    "Apple TV Plus": "https://tv.apple.com/in/search?term={query}",
     "YouTube": "https://www.youtube.com/results?search_query={query}",
     "Google Play Movies": "https://play.google.com/store/search?q={query}&c=movies",
     "BookMyShow": "https://in.bookmyshow.com/explore/movies?search={query}",

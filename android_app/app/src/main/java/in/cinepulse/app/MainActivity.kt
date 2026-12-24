@@ -1,8 +1,12 @@
 package `in`.cinepulse.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -57,6 +61,8 @@ class MainActivity : ComponentActivity() {
                         watchlistStore = watchlistStore,
                         initialDeepLink = deepLinkUri,
                         onOpenExternalUrl = { url -> openExternalUrl(url) },
+                        onOpenOttPlatform = { provider, title, url -> openOttPlatform(provider, title, url) },
+                        onCopyTitle = { title -> copyTitleWithToast(title) },
                         onShareText = { text -> shareText(text) }
                     )
                 }
@@ -64,11 +70,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun copyTitleWithToast(title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        try {
+            val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cb.setPrimaryClip(ClipData.newPlainText("CinePulse Title", clean))
+            Toast.makeText(this, "Copied \"$clean\"", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun openOttPlatform(provider: String, title: String, url: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isNotEmpty()) {
+            try {
+                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cb.setPrimaryClip(ClipData.newPlainText("CinePulse Title", cleanTitle))
+                val label = if (provider == "In Theatres") "BookMyShow" else provider
+                Toast.makeText(
+                    this,
+                    "Copied \"$cleanTitle\" — paste in $label search if needed",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (_: Exception) {
+            }
+        }
+        openExternalUrl(url)
+    }
+
     private fun openExternalUrl(url: String) {
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             startActivity(intent)
         } catch (_: Exception) {
+            Toast.makeText(this, "Could not open link on this device", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -86,6 +122,8 @@ private fun CinePulseApp(
     watchlistStore: WatchlistStore,
     initialDeepLink: Uri?,
     onOpenExternalUrl: (String) -> Unit,
+    onOpenOttPlatform: (String, String, String) -> Unit,
+    onCopyTitle: (String) -> Unit,
     onShareText: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -230,6 +268,8 @@ private fun CinePulseApp(
                     onBack = { selectedMovie = null },
                     onToggleWatchlist = { toggleWatchlist(it) },
                     onOpenUrl = onOpenExternalUrl,
+                    onOpenOttPlatform = onOpenOttPlatform,
+                    onCopyTitle = onCopyTitle,
                     onShareMovie = { shareMovie(it) }
                 )
             } else {

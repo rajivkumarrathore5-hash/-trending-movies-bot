@@ -1,8 +1,9 @@
 package `in`.cinepulse.app.data
 
-import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
-import com.google.gson.reflect.TypeToken
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -98,10 +99,117 @@ data class MovieItem(
     fun parsedCast(): List<CastMember> {
         if (castJson.isBlank()) return emptyList()
         return try {
-            val type = object : TypeToken<List<CastMember>>() {}.type
-            Gson().fromJson<List<CastMember>>(castJson, type) ?: emptyList()
+            val arr = JsonParser.parseString(castJson).asJsonArray
+            buildList {
+                for (el in arr) {
+                    if (!el.isJsonObject) continue
+                    val o = el.asJsonObject
+                    val name = o.safeString("name")
+                    if (name.isBlank()) continue
+                    add(
+                        CastMember(
+                            name = name,
+                            character = o.safeString("character"),
+                            photo = o.safeString("photo")
+                        )
+                    )
+                }
+            }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+}
+
+internal fun JsonObject.safeString(key: String, default: String = ""): String {
+    val el = get(key) ?: return default
+    return if (el.isJsonNull) default else try {
+        el.asString
+    } catch (_: Exception) {
+        default
+    }
+}
+
+internal fun JsonObject.safeInt(key: String, default: Int = 0): Int {
+    val el = get(key) ?: return default
+    return if (el.isJsonNull) default else try {
+        el.asInt
+    } catch (_: Exception) {
+        default
+    }
+}
+
+internal fun JsonObject.safeIntOrNull(key: String): Int? {
+    val el = get(key) ?: return null
+    return if (el.isJsonNull) null else try {
+        el.asInt
+    } catch (_: Exception) {
+        null
+    }
+}
+
+internal fun JsonObject.safeDoubleOrNull(key: String): Double? {
+    val el = get(key) ?: return null
+    return if (el.isJsonNull) null else try {
+        el.asDouble
+    } catch (_: Exception) {
+        null
+    }
+}
+
+internal fun JsonObject.safeBoolean(key: String, default: Boolean = false): Boolean {
+    val el = get(key) ?: return default
+    return if (el.isJsonNull) default else try {
+        el.asBoolean
+    } catch (_: Exception) {
+        default
+    }
+}
+
+internal fun JsonObject.safeStringList(key: String): List<String> {
+    val el = get(key) ?: return emptyList()
+    if (!el.isJsonArray) return emptyList()
+    return buildList {
+        for (item in el.asJsonArray) {
+            if (!item.isJsonNull) {
+                try {
+                    add(item.asString)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+}
+
+fun parseMovieItemSafe(o: JsonObject): MovieItem = MovieItem(
+    tmdbId = o.safeInt("tmdb_id"),
+    mediaType = o.safeString("media_type", "movie").ifBlank { "movie" },
+    title = o.safeString("title"),
+    posterUrl = o.safeString("poster_url"),
+    backdropUrl = o.safeString("backdrop_url"),
+    releaseDate = o.safeString("release_date"),
+    imdbRating = o.safeDoubleOrNull("imdb_rating"),
+    overview = o.safeString("overview"),
+    genres = o.safeString("genres"),
+    language = o.safeString("language"),
+    trailerYoutubeKey = o.safeString("trailer_youtube_key"),
+    watchProvider = o.safeString("watch_provider"),
+    runtime = o.safeIntOrNull("runtime"),
+    castJson = o.safeString("cast_json"),
+    director = o.safeString("director"),
+    certification = o.safeString("certification"),
+    tagline = o.safeString("tagline"),
+    voteCount = o.safeIntOrNull("vote_count"),
+    isLiveSearch = o.safeBoolean("is_live_search")
+)
+
+fun parseMovieListSafe(arr: JsonArray?): List<MovieItem> {
+    if (arr == null) return emptyList()
+    return buildList {
+        for (el in arr) {
+            if (el.isJsonObject) {
+                add(parseMovieItemSafe(el.asJsonObject))
+            }
         }
     }
 }
@@ -151,13 +259,4 @@ data class CinePulseFeed(
     val moodFilters: List<MoodFilter> = emptyList(),
     val ottSearchUrls: Map<String, String> = emptyMap(),
     val lastUpdated: String? = null
-)
-
-data class SearchResponse(
-    val query: String = "",
-    val results: List<MovieItem> = emptyList()
-)
-
-data class WatchlistLookupResponse(
-    val items: List<MovieItem> = emptyList()
 )
