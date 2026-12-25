@@ -76,6 +76,10 @@ def add_edge_cache_headers(response):
         elif request.path == "/sw.js":
             response.headers["Cache-Control"] = "no-cache"
             response.headers["Service-Worker-Allowed"] = "/"
+        elif request.path.startswith("/api/watch-links/"):
+            response.headers["Cache-Control"] = "public, max-age=3600"
+            response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=604800"
+            response.headers["CDN-Cache-Control"] = "public, s-maxage=86400, stale-while-revalidate=604800"
         elif request.path.startswith("/api/search") or request.path.startswith("/api/title/") or request.path == "/api/movies":
             response.headers["Cache-Control"] = "public, max-age=300"
             response.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=1800, stale-while-revalidate=3600"
@@ -1171,6 +1175,113 @@ def api_title_detail(media_type, tmdb_id):
     if not item:
         abort(404)
     return jsonify(_compact_movie_record(_enrich_display_provider(dict(item))))
+
+
+_JW_GRAPHQL_URL = "https://apis.justwatch.com/graphql"
+_JW_QUERY = """
+query GetDirectLinks($country: Country!, $query: String!) {
+  popularTitles(country: $country, filter: {searchQuery: $query}, first: 6) {
+    edges {
+      node {
+        objectType
+        content(country: $country, language: "en") {
+          title
+          externalIds { tmdbId }
+        }
+        offers(country: $country, platform: WEB) {
+          monetizationType
+          standardWebURL
+          package { clearName }
+        }
+      }
+    }
+  }
+}
+"""
+_JW_PRIORITY = {"FLATRATE": 0, "FREE": 1, "ADS": 2, "RENT": 3, "BUY": 4, "CINEMA": 5}
+_JW_ALIASES = {
+    "Amazon Prime Video": ("Prime Video", "Amazon Video"),
+    "JioHotstar": ("Disney+ Hotstar", "Disney Plus Hotstar", "Hotstar"),
+    "MX Player": ("Amazon MX Player",),
+    "Amazon MX Player": ("MX Player",),
+    "Zee5": ("ZEE5",),
+    "ZEE5": ("Zee5",),
+    "SonyLIV": ("Sony LIV", "Sony Liv"),
+    "Sony Liv": ("SonyLIV", "Sony LIV"),
+    "Apple TV": ("Apple TV Plus", "Apple TV+"),
+}
+
+
+def _fetch_justwatch_direct_links(media_type, tmdb_id, title):
+    """Fetch exact India direct OTT title URLs via JustWatch GraphQL, strictly matched by TMDb ID."""
+    import requests as _requests
+
+    if not title:
+        return {}
+    expected_obj = "SHOW" if media_type == "tv" else "MOVIE"
+    try:
+        resp = _requests.post(
+            _JW_GRAPHQL_URL,
+            json={"query": _JW_QUERY, "variables": {"country": "IN", "query": title}},
+            headers={"Content-Type": "application/json", "User-Agent": "CinePulse/1.0"},
+            timeout=6,
+        )
+        if resp.status_code != 200:
+            return {}
+        edges = (((resp.json().get("data") or {}).get("popularTitles")) or {}).get("edges") or []
+    except Exception as e:
+        logger.debug(f"JustWatch lookup failed for {media_type}/{tmdb_id}: {e}")
+        return {}
+
+    matched_node = None
+    for edge in edges:
+        node = (edge or {}).get("node") or {}
+        if node.get("objectType") != expected_obj:
+            continue
+        ext_id = str((((node.get("content") or {}).get("externalIds")) or {}).get("tmdbId") or "")
+        if ext_id == str(tmdb_id):
+            matched_node = node
+            break
+
+    if not matched_node:
+        return {}
+
+    best = {}
+    for offer in matched_node.get("offers") or []:
+        url = (offer.get("standardWebURL") or "").strip()
+        name = (((offer.get("package")) or {}).get("clearName") or "").strip()
+        mtype = (offer.get("monetizationType") or "").strip().upper()
+        if not url or not name or not url.startswith("https://"):
+            continue
+        prio = _JW_PRIORITY.get(mtype, 9)
+        prev = best.get(name)
+        if prev is None or prio < prev[0]:
+            best[name] = (prio, {"url": url, "type": mtype})
+
+    providers = {k: v[1] for k, v in best.items()}
+    # Populate safe case/brand aliases without overwriting an explicit entry
+    for name, payload in list(providers.items()):
+        for alias in _JW_ALIASES.get(name, ()):
+            providers.setdefault(alias, payload)
+    return providers
+
+
+@app.route("/api/watch-links/<media_type>/<int:tmdb_id>", methods=["GET"])
+def api_watch_links(media_type, tmdb_id):
+    """Return exact direct OTT title URLs for India (Netflix/Prime/JioHotstar/Zee5/MX Player/SonyLIV)."""
+    if media_type not in ("movie", "tv"):
+        abort(404)
+    title = (request.args.get("title") or "").strip()
+    if not title:
+        item = get_movie_by_tmdb_id(tmdb_id, media_type=media_type)
+        if item:
+            title = (item.get("title") or "").strip()
+        else:
+            live = fetch_live_tmdb_detail(media_type, tmdb_id)
+            if live:
+                title = (live.get("title") or "").strip()
+    providers = _fetch_justwatch_direct_links(media_type, tmdb_id, title)
+    return jsonify({"tmdb_id": tmdb_id, "media_type": media_type, "providers": providers})
 
 
 @app.route("/api/watchlist-lookup", methods=["GET"])

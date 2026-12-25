@@ -126,7 +126,7 @@
                         {% if provider_links %}
                         <div class="modal-provider-badges">
                             {% for p in provider_links %}
-                            <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer" class="badge-provider-large">
+                            <a href="{{ p.url }}" data-provider="{{ p.name }}" target="_blank" rel="noopener noreferrer" class="badge-provider-large">
                                 <i class="fa-solid {{ 'fa-ticket' if p.name == 'In Theatres' else 'fa-play' }}"></i>
                                 <span>{{ 'Book Tickets (BookMyShow)' if p.name == 'In Theatres' else 'Watch on ' ~ p.name }}</span>
                                 <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.75em;opacity:0.7;"></i>
@@ -291,6 +291,35 @@
             syncWlBtn();
         });
         syncWlBtn();
+
+        // Upgrade OTT buttons to exact direct movie/show links via JustWatch backend API
+        if (item && item.tmdb_id && item.title) {
+            const kind = item.media_type === "tv" ? "tv" : "movie";
+            fetch(`/api/watch-links/${kind}/${item.tmdb_id}?title=${encodeURIComponent(item.title)}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    const map = (data && data.providers) || {};
+                    document.querySelectorAll(".detail-watch-box a.badge-provider-large").forEach(a => {
+                        const prov = (a.dataset.provider || "").trim();
+                        if (!prov || prov === "In Theatres") return;
+                        let direct = map[prov] && map[prov].url;
+                        if (!direct) {
+                            const lp = prov.toLowerCase();
+                            for (const [k, info] of Object.entries(map)) {
+                                const lk = k.toLowerCase();
+                                if (info && info.url && (lp === lk || (lk.length >= 4 && (lp.includes(lk) || lk.includes(lp))))) {
+                                    direct = info.url;
+                                    break;
+                                }
+                            }
+                        }
+                        if (direct) {
+                            a.href = direct;
+                            a.title = `Open ${item.title} directly on ${prov}`;
+                        }
+                    });
+                }).catch(() => {});
+        }
 
         copyBtn.addEventListener("click", async () => {
             try {

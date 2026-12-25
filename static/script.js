@@ -947,6 +947,49 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    const _directWatchCache = new Map();
+
+    function resolveDirectOttLink(providerName, map) {
+        if (!map) return "";
+        const p = (providerName || "").trim();
+        if (map[p] && map[p].url) return map[p].url;
+        const lp = p.toLowerCase();
+        for (const [k, info] of Object.entries(map)) {
+            const lk = k.toLowerCase();
+            if (info && info.url && (lp === lk || (lk.length >= 4 && (lp.includes(lk) || lk.includes(lp))))) {
+                return info.url;
+            }
+        }
+        return "";
+    }
+
+    async function hydrateDirectModalWatchLinks(movie) {
+        if (!movie || !movie.tmdb_id || !movie.title) return;
+        const targetKey = movieKey(movie);
+        const kind = movie.media_type === "tv" ? "tv" : "movie";
+        let map = _directWatchCache.get(targetKey);
+        if (!map) {
+            try {
+                const res = await fetch(`/api/watch-links/${kind}/${movie.tmdb_id}?title=${encodeURIComponent(movie.title)}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                map = data.providers || {};
+                _directWatchCache.set(targetKey, map);
+            } catch {
+                return;
+            }
+        }
+        if (!currentModalMovie || movieKey(currentModalMovie) !== targetKey) return;
+        document.querySelectorAll("#modal-watch-provider a.badge-provider-large").forEach(a => {
+            const prov = a.dataset.provider || "";
+            const direct = resolveDirectOttLink(prov, map);
+            if (direct) {
+                a.href = direct;
+                a.title = `Open ${movie.title} directly on ${prov}`;
+            }
+        });
+    }
+
     function applyModalProvidersAndTrailer(movie, autoplay) {
         const wrap = $("modal-provider-wrap"), badges = $("modal-watch-provider");
         badges.innerHTML = "";
@@ -955,6 +998,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const a = document.createElement("a");
             const isTheatre = p === "In Theatres";
             a.href = getOttSearchUrl(p, movie.title);
+            a.dataset.provider = p;
             a.target = "_blank";
             a.rel = "noopener noreferrer";
             a.className = "badge-provider-large";
@@ -962,6 +1006,9 @@ document.addEventListener("DOMContentLoaded", () => {
             badges.appendChild(a);
         });
         wrap.style.display = providers.length ? "block" : "none";
+        if (providers.length && !(providers.length === 1 && providers[0] === "In Theatres")) {
+            hydrateDirectModalWatchLinks(movie);
+        }
 
         if (autoplay && movie.trailer_youtube_key) playTrailer(movie.trailer_youtube_key);
         if (movie.trailer_youtube_key) {

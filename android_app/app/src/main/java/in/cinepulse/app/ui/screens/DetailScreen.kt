@@ -49,6 +49,14 @@ fun DetailScreen(
 ) {
     var movie by remember(initialMovie.uniqueKey) { mutableStateOf(initialMovie) }
     var isHydrating by remember(initialMovie.uniqueKey) { mutableStateOf(false) }
+    var directWatchLinks by remember(initialMovie.uniqueKey) { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    // Fetch exact direct OTT title deep links (e.g. netflix.com/title/..., app.primevideo.com/detail?gti=...)
+    LaunchedEffect(initialMovie.uniqueKey, initialMovie.title) {
+        if (movie.tmdbId > 0 && movie.title.isNotBlank()) {
+            directWatchLinks = CinePulseApi.fetchDirectWatchLinks(movie.mediaType, movie.tmdbId, movie.title)
+        }
+    }
 
     // Live enrich Cast, Director, Runtime, Certification, Providers & Trailer
     LaunchedEffect(initialMovie.uniqueKey) {
@@ -270,28 +278,56 @@ fun DetailScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         if (movie.providerList.isNotEmpty()) {
+                            val hasAnyDirect = movie.providerList.any { CinePulseApi.resolveDirectOttUrl(it, directWatchLinks) != null }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(movie.providerList) { prov ->
                                     val isTheatre = prov == "In Theatres"
-                                    val targetUrl = CinePulseApi.buildOttUrl(prov, movie.title, ottSearchUrls)
+                                    val directUrl = if (isTheatre) null else CinePulseApi.resolveDirectOttUrl(prov, directWatchLinks)
+                                    val targetUrl = directUrl ?: CinePulseApi.buildOttUrl(prov, movie.title, ottSearchUrls)
                                     Surface(
-                                        onClick = { onOpenOttPlatform(prov, movie.title, targetUrl) },
+                                        onClick = {
+                                            if (directUrl != null) {
+                                                // Opens exact movie/show page directly inside Netflix / Prime / JioHotstar!
+                                                onOpenUrl(directUrl)
+                                            } else {
+                                                onOpenOttPlatform(prov, movie.title, targetUrl)
+                                            }
+                                        },
                                         color = CineSurface2,
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, if (isTheatre) CineGold.copy(alpha = 0.7f) else CineCyan.copy(alpha = 0.6f))
+                                        border = BorderStroke(
+                                            width = if (directUrl != null) 1.3.dp else 1.dp,
+                                            color = when {
+                                                isTheatre -> CineGold.copy(alpha = 0.7f)
+                                                directUrl != null -> CineMint.copy(alpha = 0.85f)
+                                                else -> CineCyan.copy(alpha = 0.6f)
+                                            }
+                                        )
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Icon(
-                                                imageVector = if (isTheatre) Icons.Filled.ConfirmationNumber else Icons.Filled.LiveTv,
+                                                imageVector = when {
+                                                    isTheatre -> Icons.Filled.ConfirmationNumber
+                                                    directUrl != null -> Icons.Filled.PlayArrow
+                                                    else -> Icons.Filled.LiveTv
+                                                },
                                                 contentDescription = null,
-                                                tint = if (isTheatre) CineGold else CineCyan,
+                                                tint = when {
+                                                    isTheatre -> CineGold
+                                                    directUrl != null -> CineMint
+                                                    else -> CineCyan
+                                                },
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(Modifier.width(7.dp))
                                             Text(if (isTheatre) "Book on BookMyShow" else prov, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            if (directUrl != null) {
+                                                Spacer(Modifier.width(5.dp))
+                                                Text("DIRECT", color = CineMint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                            }
                                         }
                                     }
                                 }
@@ -315,8 +351,11 @@ fun DetailScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Title auto-copies when you tap an OTT button — paste in search if the app opens Home.",
-                                color = CineMuted,
+                                if (hasAnyDirect)
+                                    "DIRECT badge jumps straight to this title inside the OTT app (no manual search needed!)."
+                                else
+                                    "Title auto-copies when you tap an OTT button — paste in search if the app opens Home.",
+                                color = if (hasAnyDirect) CineMint.copy(alpha = 0.85f) else CineMuted,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp
                             )

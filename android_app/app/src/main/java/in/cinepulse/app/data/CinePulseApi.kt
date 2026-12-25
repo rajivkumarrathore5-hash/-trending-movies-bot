@@ -20,6 +20,7 @@ object CinePulseApi {
         .build()
 
     private val detailCache = ConcurrentHashMap<String, MovieItem>()
+    private val watchLinksCache = ConcurrentHashMap<String, Map<String, String>>()
 
     private val ottFallbackUrls = mapOf(
         "Netflix" to "https://www.netflix.com/search?q={query}",
@@ -225,6 +226,47 @@ object CinePulseApi {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    suspend fun fetchDirectWatchLinks(mediaType: String, tmdbId: Int, title: String): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            val kind = if (mediaType == "tv") "tv" else "movie"
+            val cacheKey = "$kind-$tmdbId"
+            watchLinksCache[cacheKey]?.let { return@withContext it }
+            return@withContext try {
+                val enc = encodeQuery(title)
+                val raw = getRaw("$BASE_URL/api/watch-links/$kind/$tmdbId?title=$enc")
+                val root = JsonParser.parseString(raw).asJsonObject
+                val provObj = root.get("providers")?.takeIf { it.isJsonObject }?.asJsonObject
+                val result = buildMap {
+                    if (provObj != null) {
+                        for ((k, v) in provObj.entrySet()) {
+                            val url = if (v.isJsonObject) v.asJsonObject.safeString("url") else ""
+                            if (url.startsWith("https://")) put(k, url)
+                        }
+                    }
+                }
+                if (result.isNotEmpty()) {
+                    watchLinksCache[cacheKey] = result
+                }
+                result
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+
+    fun resolveDirectOttUrl(providerName: String, directLinks: Map<String, String>): String? {
+        if (directLinks.isEmpty()) return null
+        val p = providerName.trim()
+        directLinks[p]?.let { return it }
+        val lp = p.lowercase()
+        for ((k, url) in directLinks) {
+            val lk = k.lowercase()
+            if (lp == lk || (lk.length >= 4 && (lp.contains(lk) || lk.contains(lp)))) {
+                return url
+            }
+        }
+        return null
     }
 
     fun buildOttUrl(providerName: String, title: String, serverMap: Map<String, String>): String {
