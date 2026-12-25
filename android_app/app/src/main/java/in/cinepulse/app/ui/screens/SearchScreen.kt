@@ -129,7 +129,7 @@ fun SearchScreen(
                     cornerRadius = 18.dp,
                     canalWidth = 2.dp,
                     palette = NeonPalettes.VioletSeries,
-                    innerBackground = Color(0xDD0D1322)
+                    innerBackground = CineSurface
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),

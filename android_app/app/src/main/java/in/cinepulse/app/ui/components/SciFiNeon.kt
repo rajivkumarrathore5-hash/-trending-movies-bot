@@ -11,22 +11,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.cinepulse.app.ui.theme.*
-import kotlin.math.hypot
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
- * Shared single GPU animation clock (0f..360f at 3.8s linear infinite).
- * Read strictly inside the Compose draw phase so scrolling stays silky 60/120fps with zero recompositions!
+ * Shared single GPU animation clock (0f..360f smooth phase cycle at 2.8s linear infinite).
+ * Converted to a gentle sine breathing wave strictly inside the draw phase so scrolling
+ * stays silky 60/120fps with zero recompositions!
  */
 val LocalNeonBeamAngle = staticCompositionLocalOf<State<Float>> {
     mutableFloatStateOf(0f)
@@ -34,23 +38,23 @@ val LocalNeonBeamAngle = staticCompositionLocalOf<State<Float>> {
 
 @Composable
 fun ProvideNeonBeamClock(content: @Composable () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "scifi_neon_clock")
-    val angle = transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "scifi_neon_breath_clock")
+    val phase = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3800, easing = LinearEasing),
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "scifi_neon_angle"
+        label = "scifi_neon_breath_phase"
     )
-    CompositionLocalProvider(LocalNeonBeamAngle provides angle) {
+    CompositionLocalProvider(LocalNeonBeamAngle provides phase) {
         content()
     }
 }
 
 /**
- * Predefined Sci-Fi single-beam laser palettes matching KidsShortsFactory stage palettes.
+ * Predefined Sci-Fi neon glow palettes.
  */
 data class NeonBeamPalette(
     val tail: Color,
@@ -62,7 +66,7 @@ data class NeonBeamPalette(
 object NeonPalettes {
     val CyberCyan = NeonBeamPalette(
         tail = Color(0xFF06B6D4),
-        core = Color(0xFF38BDF8)
+        core = Color(0xFF00E5FF)
     )
     val HeroDual = NeonBeamPalette(
         tail = Color(0xFF06B6D4),
@@ -146,8 +150,13 @@ fun SciFiBackdrop(
 }
 
 /**
- * Single-beam Neon Running Laser Border Box (strictly 1 clean orbiting beam around the perimeter).
- * Opaque inner surface prevents any light bleed into the box content.
+ * Pure Edge-Only Breathing Neon Glow Box!
+ *
+ * ZERO center fill / ZERO spinning diagonal wedge:
+ * - Draws ONLY `Stroke` rounded-rect borders around the outer edge perimeter.
+ * - Smoothly breathes/pulses intensity (dim <-> bright neon edge glow) using a sine wave
+ *   from the shared GPU animation clock with optional `phaseOffset` wave staggering.
+ * - Guaranteed 100% clean dark interior — mathematically impossible for light to bleed into the middle!
  */
 @Composable
 fun NeonBeamBox(
@@ -155,85 +164,83 @@ fun NeonBeamBox(
     cornerRadius: Dp = 14.dp,
     canalWidth: Dp = 2.dp,
     palette: NeonBeamPalette = NeonPalettes.CyberCyan,
-    dualBeam: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") dualBeam: Boolean = false,
     phaseOffset: Float = 0f,
     innerBackground: Color = CineSurface,
-    trackBaseColor: Color = Color(0xFF131C30),
+    @Suppress("UNUSED_PARAMETER") trackBaseColor: Color = Color(0xFF131C30),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val angleState = LocalNeonBeamAngle.current
-    val outerShape = RoundedCornerShape(cornerRadius)
-    val innerRadius = (cornerRadius - canalWidth).coerceAtLeast(2.dp)
-    val innerShape = RoundedCornerShape(innerRadius)
+    val phaseState = LocalNeonBeamAngle.current
+    val shape = RoundedCornerShape(cornerRadius)
+    val solidBg = innerBackground.copy(alpha = 1f)
 
     Box(
         propagateMinConstraints = true,
         modifier = modifier
-            .clip(outerShape)
-            .background(trackBaseColor)
-            .drawWithCache {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val diagonal = hypot(size.width, size.height)
-                // Always crisp single rotating beam unless explicitly requested
-                val beamBrush = if (dualBeam) {
-                    Brush.sweepGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color.Transparent,
-                            0.28f to Color.Transparent,
-                            0.39f to palette.tail.copy(alpha = 0.72f),
-                            0.46f to palette.core,
-                            0.488f to Color.White,
-                            0.50f to Color.Transparent,
-                            0.78f to Color.Transparent,
-                            0.89f to palette.secondaryTail.copy(alpha = 0.72f),
-                            0.96f to palette.secondaryCore,
-                            0.988f to Color.White,
-                            1.00f to Color.Transparent
-                        ),
-                        center = center
-                    )
-                } else {
-                    Brush.sweepGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color.Transparent,
-                            0.68f to Color.Transparent,
-                            0.82f to palette.tail.copy(alpha = 0.78f),
-                            0.93f to palette.core,
-                            0.98f to Color.White,
-                            1.00f to Color.Transparent
-                        ),
-                        center = center
-                    )
-                }
+            .drawWithContent {
+                val rad = ((phaseState.value + phaseOffset) % 360f) * (PI / 180.0)
+                // Smooth breathing factor in [0f..1f] (light kam-zyada hoti hai)
+                val breath = ((sin(rad) + 1.0) * 0.5).toFloat()
 
-                onDrawBehind {
-                    val deg = (angleState.value + phaseOffset) % 360f
-                    rotate(degrees = deg, pivot = center) {
-                        drawCircle(
-                            brush = beamBrush,
-                            radius = diagonal,
-                            center = center
-                        )
-                    }
+                val baseStroke = canalWidth.toPx().coerceAtLeast(1.5.dp.toPx())
+                val crPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) / 2f)
+
+                // Draw outer soft ambient neon halo strictly OUTSIDE the box edge (no center fill!)
+                val outerPad = baseStroke * 2.1f
+                drawRoundRect(
+                    color = palette.tail.copy(alpha = 0.06f + 0.14f * breath),
+                    topLeft = Offset(-outerPad, -outerPad),
+                    size = Size(size.width + outerPad * 2f, size.height + outerPad * 2f),
+                    cornerRadius = CornerRadius(crPx + outerPad, crPx + outerPad),
+                    style = Stroke(width = baseStroke * 3.2f)
+                )
+
+                // Draw mid neon bloom strictly along the edge
+                val midPad = baseStroke * 0.9f
+                drawRoundRect(
+                    color = palette.core.copy(alpha = 0.12f + 0.24f * breath),
+                    topLeft = Offset(-midPad, -midPad),
+                    size = Size(size.width + midPad * 2f, size.height + midPad * 2f),
+                    cornerRadius = CornerRadius(crPx + midPad, crPx + midPad),
+                    style = Stroke(width = baseStroke * 1.6f)
+                )
+
+                // Render the box background + user content cleanly (ZERO light in the middle!)
+                drawContent()
+
+                // Crisp breathing neon border stroke right on the perimeter
+                val inset = baseStroke * 0.5f
+                drawRoundRect(
+                    color = palette.core.copy(alpha = 0.28f + 0.67f * breath),
+                    topLeft = Offset(inset, inset),
+                    size = Size((size.width - baseStroke).coerceAtLeast(1f), (size.height - baseStroke).coerceAtLeast(1f)),
+                    cornerRadius = CornerRadius((crPx - inset).coerceAtLeast(1f), (crPx - inset).coerceAtLeast(1f)),
+                    style = Stroke(width = baseStroke)
+                )
+
+                // Subtle white-hot inner edge sheen at peak glow only
+                if (breath > 0.35f) {
+                    val sheenAlpha = ((breath - 0.35f) / 0.65f) * 0.38f
+                    val thin = 0.9.dp.toPx()
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = sheenAlpha),
+                        topLeft = Offset(inset, inset),
+                        size = Size((size.width - baseStroke).coerceAtLeast(1f), (size.height - baseStroke).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius((crPx - inset).coerceAtLeast(1f), (crPx - inset).coerceAtLeast(1f)),
+                        style = Stroke(width = thin)
+                    )
                 }
             }
-            .border(0.75.dp, Color(0x28FFFFFF), outerShape)
-            .padding(canalWidth)
+            .clip(shape)
+            .background(solidBg)
     ) {
-        Box(
-            modifier = Modifier
-                .clip(innerShape)
-                .background(innerBackground)
-                .border(0.6.dp, Color(0x1EFFFFFF), innerShape)
-        ) {
-            content()
-        }
+        content()
     }
 }
 
 /**
- * Futuristic section heading bar wrapped in ONE smooth rotating neon laser beam
- * (replaces distracting per-card rotating lights so headings pop cleanly!).
+ * Futuristic section heading bar with a soft, clean edge-only breathing neon glow.
+ * Zero light in the middle — crisp readable typography!
  */
 @Composable
 fun SciFiSectionHeader(
@@ -249,16 +256,16 @@ fun SciFiSectionHeader(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         cornerRadius = 12.dp,
-        canalWidth = 1.8.dp,
+        canalWidth = 1.6.dp,
         palette = palette,
         dualBeam = false,
         phaseOffset = phaseOffset,
-        innerBackground = Color(0xF00B1120)
+        innerBackground = Color(0xFF0B1120)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 13.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -291,7 +298,7 @@ fun SciFiSectionHeader(
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
-                    color = accentColor.copy(alpha = 0.9f),
+                    color = accentColor.copy(alpha = 0.92f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.8.sp
