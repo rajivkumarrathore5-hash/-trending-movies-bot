@@ -88,9 +88,9 @@ fun WatchlistScreen(
                     NeonBeamBox(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 20.dp,
-                        canalWidth = 2.4.dp,
+                        canalWidth = 2.2.dp,
                         palette = NeonPalettes.GoldTop10,
-                        dualBeam = true,
+                        dualBeam = false,
                         innerBackground = CineSurface
                     ) {
                         Column(
@@ -117,15 +117,14 @@ fun WatchlistScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    itemsIndexed(watchlist, key = { _, it -> it.uniqueKey }) { idx, movie ->
+                    itemsIndexed(watchlist, key = { _, it -> it.uniqueKey }) { _, movie ->
                         MoviePosterCard(
                             movie = movie,
                             isSaved = true,
                             onClick = { onMovieClick(movie) },
                             onToggleWatchlist = { onToggleWatchlist(movie) },
                             modifier = Modifier.fillMaxWidth(),
-                            palette = NeonPalettes.GoldTop10,
-                            phaseOffset = (idx * 51f) % 360f
+                            borderColor = CineGold.copy(alpha = 0.38f)
                         )
                     }
                 }
@@ -154,13 +153,13 @@ fun MoreScreen(
                 Text("About CinePulse", color = CineText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             }
 
-            // Creator Card with Dual-Beam Running Neon Laser Border!
+            // Creator Card with Single Smooth Rotating Neon Laser Border!
             NeonBeamBox(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 18.dp,
-                canalWidth = 2.6.dp,
-                palette = NeonPalettes.HeroDual,
-                dualBeam = true,
+                canalWidth = 2.4.dp,
+                palette = NeonPalettes.CyberCyan,
+                dualBeam = false,
                 innerBackground = CineSurface
             ) {
                 Row(
@@ -276,18 +275,16 @@ private fun MoreLinkTile(
     subtitle: String,
     onClick: () -> Unit
 ) {
-    NeonBeamBox(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 14.dp,
-        canalWidth = 1.7.dp,
-        palette = palette,
-        phaseOffset = phaseOffset,
-        innerBackground = CineSurface
+        shape = RoundedCornerShape(14.dp),
+        color = CineSurface,
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.30f)),
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -71,13 +71,13 @@ fun SearchScreen(
             Text("Movies, Indian Web Series, K-Dramas, Actors & OTT Links", color = CineMuted, fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
 
-            // Dual-Beam Running Neon Search Bar!
+            // Single-Beam Running Neon Search Bar!
             NeonBeamBox(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
-                canalWidth = 2.5.dp,
+                canalWidth = 2.2.dp,
                 palette = NeonPalettes.CyberCyan,
-                dualBeam = true,
+                dualBeam = false,
                 innerBackground = CineSurface
             ) {
                 TextField(
@@ -162,15 +162,14 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    itemsIndexed(results, key = { _, it -> it.uniqueKey }) { idx, movie ->
+                    itemsIndexed(results, key = { _, it -> it.uniqueKey }) { _, movie ->
                         MoviePosterCard(
                             movie = movie,
                             isSaved = watchlistKeys.contains(movie.uniqueKey),
                             onClick = { onMovieClick(movie) },
                             onToggleWatchlist = { onToggleWatchlist(movie) },
                             modifier = Modifier.fillMaxWidth(),
-                            palette = if (idx % 2 == 0) NeonPalettes.CyberCyan else NeonPalettes.VioletSeries,
-                            phaseOffset = (idx * 59f) % 360f
+                            borderColor = Color(0x3838BDF8)
                         )
                     }
                 }

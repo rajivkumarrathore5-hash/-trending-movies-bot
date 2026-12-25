@@ -65,15 +65,20 @@ fun HomeScreen(
     var selectedOtt by remember { mutableStateOf("") }
     var selectedMood by remember { mutableStateOf("") }
     var selectedFreeLang by remember { mutableStateOf("All") }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    LaunchedEffect(selectedCategory) {
+        listState.scrollToItem(0)
+    }
 
     if (isLoading && feed == null) {
         SciFiBackdrop {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 NeonBeamBox(
                     cornerRadius = 20.dp,
-                    canalWidth = 2.6.dp,
+                    canalWidth = 2.4.dp,
                     palette = NeonPalettes.CyberCyan,
-                    dualBeam = true
+                    dualBeam = false
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 32.dp, vertical = 26.dp),
@@ -95,9 +100,9 @@ fun HomeScreen(
                 NeonBeamBox(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 20.dp,
-                    canalWidth = 2.6.dp,
+                    canalWidth = 2.4.dp,
                     palette = NeonPalettes.CrimsonPulse,
-                    dualBeam = true
+                    dualBeam = false
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -163,20 +168,9 @@ fun HomeScreen(
         return true
     }
 
-    val filteredHero = remember(safeFeed, selectedCategory) {
-        val base = safeFeed.heroItems.filter {
-            when (selectedCategory) {
-                PageCategory.MOVIES -> it.mediaType != "tv"
-                PageCategory.TV, PageCategory.WEB_SERIES -> it.mediaType == "tv"
-                PageCategory.ALL -> true
-            }
-        }
-        if (base.isNotEmpty()) base.take(5) else safeFeed.heroItems.take(5)
-    }
-
     val visibleRows = remember(safeFeed, selectedCategory, selectedOtt, selectedMood) {
         val hasFilters = selectedOtt.isNotEmpty() || selectedMood.isNotEmpty()
-        safeFeed.rows.mapNotNull { row ->
+        val mapped = safeFeed.rows.mapNotNull { row ->
             if (row.type == "free") {
                 if (selectedCategory == PageCategory.TV || selectedCategory == PageCategory.WEB_SERIES) return@mapNotNull null
                 if ((selectedOtt.isNotEmpty() && selectedOtt != "free") || selectedMood.isNotEmpty()) return@mapNotNull null
@@ -185,10 +179,83 @@ fun HomeScreen(
                 if (selectedCategory == PageCategory.WEB_SERIES && !row.series) return@mapNotNull null
                 var list = (safeFeed.rowData[row.key] ?: emptyList()).filter { matchesItem(it, row.key) }
                 if (row.type == "top10") list = list.take(10)
-                val minReq = if (row.type == "top10" || hasFilters) 1 else 5
+                val minReq = if (row.type == "top10" || hasFilters) 1 else 3
                 if (list.size >= minReq) row to list else null
             }
         }
+        // Make each category tab genuinely distinct & immediately noticeable at the top!
+        when (selectedCategory) {
+            PageCategory.WEB_SERIES -> {
+                val priority = listOf(
+                    "web_series", "mx_player_series", "ott_netflix", "ott_prime",
+                    "ott_hotstar", "ott_zee5", "hindi", "south_indian",
+                    "korean", "anime", "top10_india", "new_on_ott", "top_rated"
+                )
+                mapped.sortedBy { (row, _) ->
+                    val idx = priority.indexOf(row.key)
+                    if (idx >= 0) idx else 100
+                }
+            }
+            PageCategory.TV -> {
+                val priority = listOf(
+                    "trending_india", "trending_world", "korean", "anime",
+                    "top10_india", "ott_netflix", "ott_prime", "ott_hotstar",
+                    "ott_zee5", "web_series", "mx_player_series", "top_rated"
+                )
+                mapped.sortedBy { (row, _) ->
+                    val idx = priority.indexOf(row.key)
+                    if (idx >= 0) idx else 100
+                }
+            }
+            else -> mapped
+        }
+    }
+
+    val filteredHero = remember(safeFeed, selectedCategory, visibleRows) {
+        when (selectedCategory) {
+            PageCategory.ALL -> safeFeed.heroItems.take(5)
+            PageCategory.MOVIES -> {
+                val direct = safeFeed.heroItems.filter { it.mediaType != "tv" }
+                val backfill = visibleRows
+                    .filter { it.first.type != "free" }
+                    .flatMap { it.second }
+                    .filter { it.mediaType != "tv" && it.backdropUrl.isNotBlank() }
+                (direct + backfill).distinctBy { it.uniqueKey }.take(5)
+            }
+            PageCategory.TV -> {
+                val direct = safeFeed.heroItems.filter { it.mediaType == "tv" }
+                val tvPool = visibleRows
+                    .filter { it.first.key != "web_series" && it.first.key != "mx_player_series" && it.first.type != "free" }
+                    .flatMap { it.second }
+                    .filter { it.mediaType == "tv" }
+                val fallbackTv = visibleRows
+                    .filter { it.first.type != "free" }
+                    .flatMap { it.second }
+                    .filter { it.mediaType == "tv" }
+                val withBackdrop = (direct + tvPool + fallbackTv).distinctBy { it.uniqueKey }.filter { it.backdropUrl.isNotBlank() }
+                (if (withBackdrop.isNotEmpty()) withBackdrop else (direct + tvPool + fallbackTv).distinctBy { it.uniqueKey }).take(5)
+            }
+            PageCategory.WEB_SERIES -> {
+                val tvTrendingKeys = (safeFeed.rowData["trending_india"].orEmpty() + safeFeed.rowData["trending_world"].orEmpty())
+                    .filter { it.mediaType == "tv" }
+                    .map { it.uniqueKey }
+                    .toSet()
+                val ottSeriesPool = visibleRows
+                    .filter { it.first.key in setOf("ott_netflix", "ott_prime", "ott_hotstar", "mx_player_series", "ott_zee5") }
+                    .flatMap { it.second }
+                    .filter { it.mediaType == "tv" && it.uniqueKey !in tvTrendingKeys }
+                val wsPool = visibleRows
+                    .filter { it.first.key in setOf("web_series", "mx_player_series", "ott_netflix", "ott_prime", "ott_hotstar", "ott_zee5") }
+                    .flatMap { it.second }
+                    .filter { it.mediaType == "tv" }
+                val withBackdrop = (ottSeriesPool + wsPool).distinctBy { it.uniqueKey }.filter { it.backdropUrl.isNotBlank() }
+                (if (withBackdrop.isNotEmpty()) withBackdrop else (ottSeriesPool + wsPool).distinctBy { it.uniqueKey }).take(5)
+            }
+        }
+    }
+
+    val totalFilteredCount = remember(visibleRows) {
+        visibleRows.filter { it.first.type != "free" }.flatMap { it.second }.distinctBy { it.uniqueKey }.size
     }
 
     SciFiBackdrop {
@@ -198,6 +265,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 104.dp)
             ) {
@@ -275,11 +343,12 @@ fun HomeScreen(
                     }
                 }
 
-                // 5-Slide Auto-Scrolling Hero Spotlight Carousel with Dual Neon Laser Beams!
+                // 5-Slide Auto-Scrolling Hero Spotlight Carousel with SINGLE Neon Laser Beam!
                 if (filteredHero.isNotEmpty()) {
                     item(key = "hero") {
                         HeroCarousel(
                             items = filteredHero,
+                            category = selectedCategory,
                             watchlistKeys = watchlistKeys,
                             onMovieClick = onMovieClick,
                             onWatchTrailer = onWatchTrailer,
@@ -342,24 +411,29 @@ fun HomeScreen(
                     }
                 }
 
-                // Active filter clear strip
-                if (selectedOtt.isNotEmpty() || selectedMood.isNotEmpty()) {
+                // Active category/filter status strip
+                if (selectedCategory != PageCategory.ALL || selectedOtt.isNotEmpty() || selectedMood.isNotEmpty()) {
                     item(key = "active_filter_bar") {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Filtered matrix active", color = CineCyan, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            TextButton(onClick = { selectedOtt = ""; selectedMood = "" }) {
-                                Text("Reset Filters", color = CineCrimson, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Text(
+                                text = "${selectedCategory.label} • ${visibleRows.size} sections • $totalFilteredCount titles",
+                                color = CineCyan,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(onClick = { selectedCategory = PageCategory.ALL; selectedOtt = ""; selectedMood = "" }) {
+                                Text("Reset", color = CineCrimson, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                             }
                         }
                     }
                 }
 
-                // Category Carousels with Stage-Colored Running Neon Borders
-                itemsIndexed(visibleRows, key = { _, pair -> pair.first.key }) { rowIndex, (row, movies) ->
+                // Category Carousels — Single Rotating Neon Beam on HEADINGS Only (Clean Calm Cards!)
+                itemsIndexed(visibleRows, key = { _, pair -> "${selectedCategory.name}-${pair.first.key}" }) { rowIndex, (row, movies) ->
                     if (row.type == "free") {
                         FreeMoviesRow(
                             title = row.title,
@@ -372,6 +446,7 @@ fun HomeScreen(
                     } else if (row.type == "top10") {
                         Top10Row(
                             title = row.title,
+                            categoryKey = selectedCategory.name,
                             movies = movies,
                             watchlistKeys = watchlistKeys,
                             onMovieClick = onMovieClick,
@@ -400,9 +475,11 @@ fun HomeScreen(
                         }
                         StandardMovieRow(
                             title = row.title,
+                            categoryKey = selectedCategory.name,
                             movies = movies,
                             palette = palette,
                             accentColor = accent,
+                            phaseOffset = (rowIndex * 67f) % 360f,
                             platformOverride = platformOverride,
                             watchlistKeys = watchlistKeys,
                             onMovieClick = onMovieClick,
@@ -431,15 +508,15 @@ fun HomeScreen(
             }
         }
 
-        // Sci-Fi Glowing Neon-Bordered Surprise Me Pill Button
+        // Sci-Fi Glowing Neon-Bordered Surprise Me Pill Button (Single Rotating Light)
         NeonBeamBox(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 16.dp),
             cornerRadius = 99.dp,
-            canalWidth = 2.4.dp,
-            palette = NeonPalettes.HeroDual,
-            dualBeam = true,
+            canalWidth = 2.2.dp,
+            palette = NeonPalettes.CyberCyan,
+            dualBeam = false,
             innerBackground = Color(0xFF0E162B)
         ) {
             Row(
@@ -506,6 +583,7 @@ private fun OttPill(label: String, selected: Boolean, gold: Boolean = false, onC
 @Composable
 private fun HeroCarousel(
     items: List<MovieItem>,
+    category: PageCategory,
     watchlistKeys: Set<String>,
     onMovieClick: (MovieItem) -> Unit,
     onWatchTrailer: (MovieItem) -> Unit,
@@ -513,7 +591,11 @@ private fun HeroCarousel(
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
 
-    LaunchedEffect(items.size) {
+    LaunchedEffect(category, items.firstOrNull()?.uniqueKey) {
+        pagerState.scrollToPage(0)
+    }
+
+    LaunchedEffect(category, items.size) {
         if (items.size > 1) {
             while (true) {
                 delay(6500)
@@ -529,9 +611,13 @@ private fun HeroCarousel(
             .height(352.dp)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         cornerRadius = 18.dp,
-        canalWidth = 3.2.dp,
-        palette = NeonPalettes.HeroDual,
-        dualBeam = true,
+        canalWidth = 2.6.dp,
+        palette = when (category) {
+            PageCategory.TV, PageCategory.WEB_SERIES -> NeonPalettes.VioletSeries
+            PageCategory.MOVIES -> NeonPalettes.GoldTop10
+            PageCategory.ALL -> NeonPalettes.HeroDual
+        },
+        dualBeam = false,
         innerBackground = CineSurface
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -573,9 +659,15 @@ private fun HeroCarousel(
                             shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(1.dp, CineCyan)
                         ) {
-                            val yr = if (movie.releaseYear.isNotBlank()) " • NEW ${movie.releaseYear}" else ""
+                            val yr = if (movie.releaseYear.isNotBlank()) " • ${movie.releaseYear}" else ""
+                            val tag = when (category) {
+                                PageCategory.ALL -> if (movie.mediaType == "tv") "SERIES" else "TRENDING"
+                                PageCategory.MOVIES -> "MOVIE"
+                                PageCategory.TV -> "TV SHOW"
+                                PageCategory.WEB_SERIES -> "WEB SERIES"
+                            }
                             Text(
-                                text = "⚡ #${page + 1} TRENDING$yr",
+                                text = "⚡ #${page + 1} $tag$yr",
                                 color = CineCyan,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -708,18 +800,26 @@ private fun HeroCarousel(
 @Composable
 private fun Top10Row(
     title: String,
+    categoryKey: String,
     movies: List<MovieItem>,
     watchlistKeys: Set<String>,
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
     Column(modifier = Modifier.padding(top = 14.dp)) {
-        SciFiSectionHeader(title = title, accentColor = CineGold)
+        SciFiSectionHeader(
+            title = title,
+            accentColor = CineGold,
+            palette = NeonPalettes.GoldTop10,
+            phaseOffset = 0f,
+            subtitle = "TOP ${movies.size}"
+        )
+        Spacer(Modifier.height(4.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            itemsIndexed(movies, key = { i, m -> "t10-${i}-${m.uniqueKey}" }) { index, movie ->
+            itemsIndexed(movies, key = { i, m -> "$categoryKey-t10-${i}-${m.uniqueKey}" }) { index, movie ->
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "${index + 1}",
@@ -737,9 +837,7 @@ private fun Top10Row(
                         isSaved = watchlistKeys.contains(movie.uniqueKey),
                         onClick = { onMovieClick(movie) },
                         onToggleWatchlist = { onToggleWatchlist(movie) },
-                        palette = NeonPalettes.GoldTop10,
-                        phaseOffset = (index * 47f) % 360f,
-                        dualBeam = index < 3
+                        borderColor = CineGold.copy(alpha = 0.38f)
                     )
                 }
             }
@@ -750,28 +848,36 @@ private fun Top10Row(
 @Composable
 private fun StandardMovieRow(
     title: String,
+    categoryKey: String,
     movies: List<MovieItem>,
     palette: NeonBeamPalette,
     accentColor: Color,
+    phaseOffset: Float,
     platformOverride: String = "",
     watchlistKeys: Set<String>,
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
     Column(modifier = Modifier.padding(top = 14.dp)) {
-        SciFiSectionHeader(title = title, accentColor = accentColor)
+        SciFiSectionHeader(
+            title = title,
+            accentColor = accentColor,
+            palette = palette,
+            phaseOffset = phaseOffset,
+            subtitle = "${movies.size}"
+        )
+        Spacer(Modifier.height(4.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            itemsIndexed(movies, key = { _, it -> "$title-${it.uniqueKey}" }) { idx, movie ->
+            itemsIndexed(movies, key = { _, it -> "$categoryKey-$title-${it.uniqueKey}" }) { _, movie ->
                 MoviePosterCard(
                     movie = movie,
                     isSaved = watchlistKeys.contains(movie.uniqueKey),
                     onClick = { onMovieClick(movie) },
                     onToggleWatchlist = { onToggleWatchlist(movie) },
-                    palette = palette,
-                    phaseOffset = (idx * 53f) % 360f,
+                    borderColor = accentColor.copy(alpha = 0.30f),
                     platformOverride = platformOverride
                 )
             }
@@ -786,9 +892,7 @@ fun MoviePosterCard(
     onClick: () -> Unit,
     onToggleWatchlist: () -> Unit,
     modifier: Modifier = Modifier,
-    palette: NeonBeamPalette = NeonPalettes.CyberCyan,
-    phaseOffset: Float = 0f,
-    dualBeam: Boolean = false,
+    borderColor: Color = Color(0x3838BDF8),
     platformOverride: String = ""
 ) {
     val countdown = remember(movie.releaseDate) { movie.comingSoonCountdown() }
@@ -797,16 +901,13 @@ fun MoviePosterCard(
             .width(128.dp)
             .clickable(onClick = onClick)
     ) {
-        NeonBeamBox(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f),
-            cornerRadius = 12.dp,
-            canalWidth = 2.dp,
-            palette = palette,
-            dualBeam = dualBeam,
-            phaseOffset = phaseOffset,
-            innerBackground = CineSurface
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(CineSurface)
+                .border(1.dp, borderColor, RoundedCornerShape(12.dp))
         ) {
             AsyncImage(
                 model = movie.posterUrl,
@@ -909,7 +1010,13 @@ private fun FreeMoviesRow(
     if (movies.isEmpty()) return
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
-        SciFiSectionHeader(title = title, accentColor = CineGreen)
+        SciFiSectionHeader(
+            title = title,
+            accentColor = CineGreen,
+            palette = NeonPalettes.EmeraldFree,
+            phaseOffset = 180f,
+            subtitle = "FREE"
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -943,15 +1050,13 @@ private fun FreeMoviesRow(
                         .width(224.dp)
                         .clickable { onFreeClick(fm) }
                 ) {
-                    NeonBeamBox(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 9f),
-                        cornerRadius = 12.dp,
-                        canalWidth = 2.dp,
-                        palette = NeonPalettes.EmeraldFree,
-                        phaseOffset = (idx * 61f) % 360f,
-                        innerBackground = CineSurface
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CineSurface)
+                            .border(1.dp, CineGreen.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
                     ) {
                         AsyncImage(
                             model = fm.thumbnailUrl,

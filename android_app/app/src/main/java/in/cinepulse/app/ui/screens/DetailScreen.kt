@@ -232,14 +232,14 @@ fun DetailScreen(
                     }
                 }
 
-                // WHERE TO WATCH IN INDIA — Wrapped in Dual-Beam Running Neon Laser Box!
+                // WHERE TO WATCH IN INDIA — Single Smooth Rotating Neon Laser Box!
                 Spacer(Modifier.height(18.dp))
                 NeonBeamBox(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 16.dp,
-                    canalWidth = 2.6.dp,
+                    canalWidth = 2.2.dp,
                     palette = NeonPalettes.CyberCyan,
-                    dualBeam = true,
+                    dualBeam = false,
                     innerBackground = CineSurface
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
