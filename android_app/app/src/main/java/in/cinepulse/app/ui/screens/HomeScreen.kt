@@ -4,11 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -38,6 +44,8 @@ import `in`.cinepulse.app.data.*
 import `in`.cinepulse.app.ui.components.*
 import `in`.cinepulse.app.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 enum class PageCategory(val label: String) {
     ALL("All"),
@@ -590,18 +598,22 @@ private fun HeroCarousel(
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
+    val scope = rememberCoroutineScope()
+    val heroAccent = when (category) {
+        PageCategory.TV, PageCategory.WEB_SERIES -> CineViolet
+        PageCategory.MOVIES -> CineGold
+        PageCategory.ALL -> CineCyan
+    }
 
     LaunchedEffect(category, items.firstOrNull()?.uniqueKey) {
         pagerState.scrollToPage(0)
     }
 
-    LaunchedEffect(category, items.size) {
+    LaunchedEffect(category, items.size, pagerState.currentPage) {
         if (items.size > 1) {
-            while (true) {
-                delay(6500)
-                val next = (pagerState.currentPage + 1) % items.size
-                pagerState.animateScrollToPage(next)
-            }
+            delay(6500)
+            val next = (pagerState.currentPage + 1) % items.size
+            pagerState.animateScrollToPage(next)
         }
     }
 
@@ -775,22 +787,113 @@ private fun HeroCarousel(
                 }
             }
 
-            // 5-Slide Glowing Neon Progress Indicators
+            // Hero Prev / Next Arrow Buttons (easy mouse/BlueStacks & tap navigation)
+            if (items.size > 1) {
+                HeroNavArrow(
+                    icon = Icons.Filled.ChevronLeft,
+                    contentDescription = "Previous spotlight",
+                    accentColor = heroAccent,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(y = (-36).dp)
+                        .padding(start = 10.dp),
+                    onClick = {
+                        val prev = if (pagerState.currentPage > 0) pagerState.currentPage - 1 else items.lastIndex
+                        scope.launch { pagerState.animateScrollToPage(prev) }
+                    }
+                )
+                HeroNavArrow(
+                    icon = Icons.Filled.ChevronRight,
+                    contentDescription = "Next spotlight",
+                    accentColor = heroAccent,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(y = (-36).dp)
+                        .padding(end = 10.dp),
+                    onClick = {
+                        val next = (pagerState.currentPage + 1) % items.size
+                        scope.launch { pagerState.animateScrollToPage(next) }
+                    }
+                )
+            }
+
+            // 5-Slide Clickable Glowing Neon Progress Indicators
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(items.size) { idx ->
                     val active = pagerState.currentPage == idx
                     Box(
                         modifier = Modifier
-                            .width(if (active) 24.dp else 10.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (active) CineCyan else Color(0x55FFFFFF))
-                    )
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                scope.launch { pagerState.animateScrollToPage(idx) }
+                            }
+                            .padding(horizontal = 3.dp, vertical = 6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(if (active) 24.dp else 10.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (active) heroAccent else Color(0x66FFFFFF))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroNavArrow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(Color(0xC2071022))
+            .border(1.2.dp, accentColor.copy(alpha = 0.72f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+private fun Modifier.horizontalMouseWheelScroll(
+    state: LazyListState,
+    scope: kotlinx.coroutines.CoroutineScope
+): Modifier = this.pointerInput(state) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == PointerEventType.Scroll) {
+                val change = event.changes.firstOrNull() ?: continue
+                val dx = change.scrollDelta.x
+                val dy = change.scrollDelta.y
+                val delta = when {
+                    abs(dx) > 0.01f -> dx * 96f
+                    event.keyboardModifiers.isShiftPressed && abs(dy) > 0.01f -> dy * 96f
+                    else -> 0f
+                }
+                if (delta != 0f) {
+                    change.consume()
+                    scope.launch { state.animateScrollBy(delta) }
                 }
             }
         }
@@ -806,16 +909,31 @@ private fun Top10Row(
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val canPrev by remember { derivedStateOf { rowState.canScrollBackward } }
+    val canNext by remember { derivedStateOf { rowState.canScrollForward } }
+    val scrollStep = {
+        val vp = rowState.layoutInfo.viewportSize.width
+        if (vp > 0) vp * 0.78f else 640f
+    }
+
     Column(modifier = Modifier.padding(top = 14.dp)) {
         SciFiSectionHeader(
             title = title,
             accentColor = CineGold,
             palette = NeonPalettes.GoldTop10,
             phaseOffset = 0f,
-            subtitle = "TOP ${movies.size}"
+            subtitle = "TOP ${movies.size}",
+            canScrollPrev = canPrev,
+            canScrollNext = canNext,
+            onPrev = { scope.launch { rowState.animateScrollBy(-scrollStep()) } },
+            onNext = { scope.launch { rowState.animateScrollBy(scrollStep()) } }
         )
         Spacer(Modifier.height(4.dp))
         LazyRow(
+            state = rowState,
+            modifier = Modifier.fillMaxWidth().horizontalMouseWheelScroll(rowState, scope),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -858,16 +976,31 @@ private fun StandardMovieRow(
     onMovieClick: (MovieItem) -> Unit,
     onToggleWatchlist: (MovieItem) -> Unit
 ) {
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val canPrev by remember { derivedStateOf { rowState.canScrollBackward } }
+    val canNext by remember { derivedStateOf { rowState.canScrollForward } }
+    val scrollStep = {
+        val vp = rowState.layoutInfo.viewportSize.width
+        if (vp > 0) vp * 0.78f else 640f
+    }
+
     Column(modifier = Modifier.padding(top = 14.dp)) {
         SciFiSectionHeader(
             title = title,
             accentColor = accentColor,
             palette = palette,
             phaseOffset = phaseOffset,
-            subtitle = "${movies.size}"
+            subtitle = "${movies.size}",
+            canScrollPrev = canPrev,
+            canScrollNext = canNext,
+            onPrev = { scope.launch { rowState.animateScrollBy(-scrollStep()) } },
+            onNext = { scope.launch { rowState.animateScrollBy(scrollStep()) } }
         )
         Spacer(Modifier.height(4.dp))
         LazyRow(
+            state = rowState,
+            modifier = Modifier.fillMaxWidth().horizontalMouseWheelScroll(rowState, scope),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
@@ -1008,6 +1141,14 @@ private fun FreeMoviesRow(
         if (selectedLang == "All") movies else movies.filter { it.language.equals(selectedLang, ignoreCase = true) }
     }
     if (movies.isEmpty()) return
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val canPrev by remember { derivedStateOf { rowState.canScrollBackward } }
+    val canNext by remember { derivedStateOf { rowState.canScrollForward } }
+    val scrollStep = {
+        val vp = rowState.layoutInfo.viewportSize.width
+        if (vp > 0) vp * 0.78f else 640f
+    }
 
     Column(modifier = Modifier.padding(top = 16.dp)) {
         SciFiSectionHeader(
@@ -1015,7 +1156,11 @@ private fun FreeMoviesRow(
             accentColor = CineGreen,
             palette = NeonPalettes.EmeraldFree,
             phaseOffset = 180f,
-            subtitle = "FREE"
+            subtitle = "FREE",
+            canScrollPrev = canPrev,
+            canScrollNext = canNext,
+            onPrev = { scope.launch { rowState.animateScrollBy(-scrollStep()) } },
+            onNext = { scope.launch { rowState.animateScrollBy(scrollStep()) } }
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -1041,6 +1186,8 @@ private fun FreeMoviesRow(
         }
         Spacer(Modifier.height(6.dp))
         LazyRow(
+            state = rowState,
+            modifier = Modifier.fillMaxWidth().horizontalMouseWheelScroll(rowState, scope),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {

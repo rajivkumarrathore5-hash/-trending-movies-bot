@@ -3,8 +3,13 @@ package `in`.cinepulse.app.ui.components
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -249,6 +254,10 @@ fun SciFiSectionHeader(
     palette: NeonBeamPalette = NeonBeamPalette(tail = accentColor, core = accentColor),
     phaseOffset: Float = 0f,
     subtitle: String = "",
+    canScrollPrev: Boolean = false,
+    canScrollNext: Boolean = false,
+    onPrev: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     NeonBeamBox(
@@ -265,7 +274,7 @@ fun SciFiSectionHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 9.dp),
+                .padding(horizontal = 13.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -295,16 +304,70 @@ fun SciFiSectionHeader(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    color = accentColor.copy(alpha = 0.92f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.8.sp
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = accentColor.copy(alpha = 0.92f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(end = if (onPrev != null || onNext != null) 4.dp else 0.dp)
+                    )
+                }
+                if (onPrev != null) {
+                    HeaderNavButton(
+                        icon = Icons.Filled.ChevronLeft,
+                        contentDescription = "Previous $title",
+                        enabled = canScrollPrev,
+                        accentColor = accentColor,
+                        onClick = onPrev
+                    )
+                }
+                if (onNext != null) {
+                    HeaderNavButton(
+                        icon = Icons.Filled.ChevronRight,
+                        contentDescription = "Next $title",
+                        enabled = canScrollNext,
+                        accentColor = accentColor,
+                        onClick = onNext
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun HeaderNavButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) accentColor.copy(alpha = 0.16f) else Color(0xFF0E1626))
+            .border(
+                width = 1.dp,
+                color = if (enabled) accentColor.copy(alpha = 0.72f) else Color(0x2864748B),
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) Color.White else Color(0x5594A3B8),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
